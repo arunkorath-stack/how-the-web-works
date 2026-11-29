@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the Web Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lab instructor showing the real thing — confident, vivid, accurate, Grade 12 level.
+   IDEA: a network engineer's workbench: real browser, real packet capture, real terminal, real DevTools.
+   PICTURE: a live sequence diagram + Wireshark-style capture; every section has a working instrument.
+   COLOUR and TYPE: oxford blue lab band, white panels, magenta for the moment of action; Red Hat family.
+   LAYOUT: blue hero holds browser + simulator; then the layers, the devices, the tools, the games. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#ffffff,#0e1a3d);--soft:light-dark(#f3f5fb,#0a1534);
+--ink:light-dark(#0b1f4b,#e8ecf7);--muted:light-dark(#4b5a7c,#a5b0cc);--line:light-dark(#dde3ef,#223160);
+--band:#0b1f4b;--band2:#071535;--accent:light-dark(#e0115f,#ff4f8e);
+--look:light-dark(#b07000,#f2b440);--setup:light-dark(#2f63e0,#7ea2ff);--req:light-dark(#e0115f,#ff4f8e);
+--res:light-dark(#0a8f80,#34d1bb);--sec:light-dark(#6a4bd6,#a690ff);--bad:light-dark(#c8102e,#ff5d6c);--good:light-dark(#15803d,#4ade80);
+--term:#0a1230;--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.06;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,5vw,58px);font-weight:900;letter-spacing:-.01em}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:900;margin-bottom:10px;letter-spacing:-.01em}
+h3{font-size:22px;font-weight:800}
+p{margin:0 0 12px}
+code,pre,.mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(40px,5vw,80px) max(5vw,16px)}
+.alt{background:var(--soft)}
+.kick{font:800 15px "Red Hat Display",sans-serif;color:var(--accent);margin-bottom:8px}
+.lead{font-size:19px;color:var(--muted);max-width:66ch}
+.hint{font-size:14px;color:var(--muted);margin:0}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700;transition:transform 160ms var(--ease-out),background-color 160ms ease,border-color 160ms ease,opacity 160ms ease}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 8px 20px -10px var(--accent)}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;padding:4px;border-radius:14px;background:var(--soft);border:1px solid var(--line);gap:2px;flex-wrap:wrap}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:15px;color:var(--muted);transition:background-color 160ms ease,color 160ms ease,transform 160ms var(--ease-out)}
+.seg button:active{transform:scale(.97)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(11,31,75,.2)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:26px}
+.explain{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.explain .k{font-size:14px;font-weight:800;color:var(--accent);margin-bottom:4px}
+.life{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--look) 12%,transparent);font-size:15px}
+.life b{flex:none;color:var(--look)}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--soft);border:1px solid var(--line);margin:0 4px 4px 0}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);margin-bottom:12px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:12px 0 0;font-size:15px}
+.facts dt{font-weight:700;color:var(--muted)}.facts dd{margin:0}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t thead th{font-size:14px;color:var(--muted)}
+table.t tbody th{font-weight:700}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;gap:4px;align-items:center;padding:8px max(5vw,16px);overflow-x:auto;scrollbar-width:none}
+nav.top a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 11px;border-radius:999px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;transition:background-color 150ms ease,color 150ms ease}
+nav.top a:hover{color:var(--ink);background:var(--soft)}
+.chk{width:17px;height:17px;border-radius:50%;border:2px solid var(--line);display:inline-grid;place-items:center;transition:background-color 200ms ease,border-color 200ms ease}
+nav.top a.done .chk{background:var(--res);border-color:var(--res)}
+nav.top a.done .chk::after{content:"";width:7px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+nav.top .count{margin-left:auto;flex:none;font-size:14px;font-weight:700;color:var(--muted);padding-left:12px}
+@media(max-width:900px){nav.top{position:static}}
+
+/* hero */
+.hero{background:var(--band);color:#fff;position:relative;overflow:hidden;padding-bottom:clamp(32px,4vw,64px)}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:36px 36px;mask-image:radial-gradient(ellipse 80% 60% at 70% 20%,#000 30%,transparent 75%);pointer-events:none}
+.hero .wrap{position:relative}
+.hero .lead{color:#c8d2ea}
+.hero-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:28px 40px;align-items:center;margin-bottom:30px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tag{font-size:14px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.15)}
+.analogy{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:14px 16px;font-size:16px;color:#dbe2f3;max-width:560px}
+.analogy b{color:#fff}
+.lbl-s{font:800 13px "Red Hat Display",sans-serif;color:#9fb0dc;margin:0 0 6px 4px}
+
+/* browser */
+.browser{background:#fff;color:#1b2440;border-radius:14px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08)}
+.bchrome{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#e9edf5}
+.bdots{display:flex;gap:6px}.bdots i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.bdots i:nth-child(2){background:#febc2e}.bdots i:nth-child(3){background:#28c840}
+.addr{flex:1;display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;background:#fff;border-radius:999px;font:500 14px "Red Hat Mono",monospace;color:#1b2440;overflow:hidden;white-space:nowrap}
+.addr .txt{overflow:hidden;text-overflow:ellipsis}
+.caret{width:2px;height:16px;background:#1b2440;animation:blink 1s steps(1) infinite}
+.lockc{display:inline-flex;align-items:center;gap:4px;font:700 12px "Red Hat Text",sans-serif;flex:none}
+.lockc svg{width:13px;height:13px;fill:currentColor}
+.lockc.warn{color:#b42318}.lockc.ok{color:#15803d}
+.bload{height:3px;background:#2f63e0;transform-origin:left;transform:scaleX(0);transition:transform 500ms var(--ease-out),opacity 300ms ease}
+.bview{position:relative;height:270px;background:#fff;overflow:hidden}
+.bstat{position:absolute;left:0;bottom:0;font:500 12px "Red Hat Text",sans-serif;background:#eef1f7;color:#334;padding:3px 10px;border-top-right-radius:8px;transition:opacity 200ms ease}
+.bv{position:absolute;inset:0;padding:24px;animation:fadeIn 300ms ease both}
+.bv-blank{display:grid;place-items:center;text-align:center;color:#6b7591}
+.bv-blank b{display:block;font:800 26px "Red Hat Display",sans-serif;color:#c3cadb}
+.bv-load{display:grid;place-items:center;align-content:center;gap:12px;color:#6b7591;font-size:15px}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid #dbe2f0;border-top-color:#2f63e0;animation:spin 700ms linear infinite}
+.bv-plain{font-family:"Times New Roman",Times,serif;color:#000}
+.bv-plain h1{font:700 30px "Times New Roman",serif;margin:0 0 10px}
+.bv-plain a{color:#0000ee}
+.bv-styled{display:grid;place-items:center;background:linear-gradient(160deg,#fdf0f5,#eef2ff)}
+.bv-card{background:#fff;border-radius:16px;padding:22px 24px;box-shadow:0 20px 40px -20px rgba(11,31,75,.35);max-width:340px;font-size:15px}
+.bv-card b{display:block;font:900 26px "Red Hat Display",sans-serif;color:#e0115f;line-height:1.1;margin-bottom:6px}
+.bv-btn{display:inline-block;margin-top:8px;padding:7px 14px;border-radius:999px;background:#0b1f4b;color:#fff;font-weight:700;font-size:14px}
+.bv-nf{display:grid;place-items:center;align-content:center;text-align:center;background:#fafbfe}
+.bv-nf b{font:900 72px "Red Hat Display",sans-serif;color:#c8d0e2;line-height:1}
+.bv-login{display:grid;place-items:center}
+.bv-login .f{width:min(300px,100%);display:grid;gap:8px;font-size:14px}
+.bv-login .f b{font:800 22px "Red Hat Display",sans-serif}
+.bv-login .in{border:1px solid #cdd4e4;border-radius:8px;padding:6px 10px;font-family:"Red Hat Mono",monospace}
+
+/* simulator */
+.sim{background:var(--panel);color:var(--ink);border-radius:22px;box-shadow:0 40px 80px -40px rgba(0,0,0,.7);display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);overflow:hidden}
+.sim-l{padding:18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.sim-r{padding:18px;display:flex;flex-direction:column;gap:16px;background:var(--soft)}
+.sim-b{grid-column:1/-1;border-top:1px solid var(--line);padding:16px 18px}
+.sim-bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.dia{overflow-x:auto;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.dia svg{display:block;width:100%;min-width:660px;height:auto}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctrl .grow{flex:1}
+.steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.steps button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:700;color:var(--muted);transition:background-color 160ms ease,color 160ms ease,transform 160ms var(--ease-out)}
+.steps button:active{transform:scale(.97)}
+.steps button.past{color:var(--ink)}
+.steps button[aria-current=step]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lesson .count{font-size:14px;font-weight:800;color:var(--accent);margin-bottom:6px}
+.lesson h3{font-size:25px;margin-bottom:10px}
+.lesson .more{border-left:3px solid var(--setup);padding-left:12px;color:var(--muted)}
+.lesson-body{transition:opacity 200ms ease,transform 200ms var(--ease-out)}
+.lesson-body.swap{opacity:0;transform:translateY(6px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:6px}
+.url{display:flex;flex-wrap:wrap;font:500 16px "Red Hat Mono",monospace;gap:2px;margin-bottom:10px}
+.url span{padding:4px 6px;border-radius:6px}
+.url-k{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
+.insp{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.insp-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.insp-h strong{font:800 16px "Red Hat Display",sans-serif}
+.insp-b{padding:12px;max-height:400px;overflow:auto}
+.fields{width:100%;border-collapse:collapse;font-size:14px}
+.fields td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.fields td:first-child{font-weight:700;white-space:nowrap;width:1%;padding-right:12px}
+.fields .v{font-family:"Red Hat Mono",monospace;overflow-wrap:anywhere}
+.fields .m{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.tree{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:6px}
+.tree li{border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:8px;padding:8px 10px}
+.tree b{display:block}.tree .mono{font-size:13px;overflow-wrap:anywhere}.tree small{display:block;color:var(--muted);font-size:13px}
+.raw{font-size:13px;line-height:1.55;margin:0 0 10px;background:var(--soft);padding:10px;border-radius:10px;white-space:pre}
+.raw .pw{background:var(--bad);color:#fff;border-radius:3px;padding:0 2px}
+.raw .off{color:var(--muted)}
+.empty{color:var(--muted);font-size:15px;padding:12px 2px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.caph{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.caph h3{font-size:19px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.stats b{font:800 20px "Red Hat Display",sans-serif;color:var(--ink);margin-right:4px}
+.cap{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:280px}
+.cap table{width:100%;border-collapse:collapse;font:500 13px "Red Hat Mono",monospace;min-width:780px}
+.cap th{position:sticky;top:0;background:var(--soft);text-align:left;padding:7px 10px;font:700 13px "Red Hat Text",sans-serif;color:var(--muted);border-bottom:1px solid var(--line)}
+.cap td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.cap tbody tr{cursor:pointer;background:color-mix(in srgb,var(--c) 10%,transparent);animation:rowIn 350ms var(--ease-out) both}
+.cap tbody tr:hover{background:color-mix(in srgb,var(--c) 20%,transparent)}
+.cap tbody tr.sel{background:var(--ink);color:var(--panel)}
+.cap td.r{text-align:right}
+/* SVG diagram */
+.lbl{font:700 15px "Red Hat Text",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--soft);stroke-width:5px;stroke-linejoin:round}
+.pname{font:800 15px "Red Hat Text",sans-serif;fill:var(--ink)}
+.pip{font:500 13px "Red Hat Mono",monospace;fill:var(--muted)}
+.spy{font:700 13px "Red Hat Text",sans-serif;fill:var(--bad)}
+.life-l{stroke:var(--line);stroke-width:2;stroke-dasharray:4 6}
+.pc{fill:var(--panel);stroke:var(--line);stroke-width:2;transition:stroke 200ms ease}
+.pc.on{stroke:var(--accent);stroke-width:3}
+.halo{fill:var(--accent);opacity:0;transition:opacity 300ms ease}
+.halo.on{opacity:.14}
+.db{fill:var(--panel);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.ds{fill:var(--setup)}
+.dl{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.da{fill:var(--accent)}
+.dw{fill:color-mix(in srgb,var(--bad) 22%,var(--panel));stroke:var(--ink);stroke-width:2}
+.led{fill:#22c55e;animation:blink 1.4s steps(1) infinite}.led.b{animation-delay:.35s}.led.c{animation-delay:.7s}
+.row{transition:opacity 250ms ease;cursor:pointer}
+.row.fut{opacity:0;pointer-events:none}.row.past{opacity:.38}
+.row .lbl{transition:opacity 200ms ease}.row .lbl.hide{opacity:0}
+.row.sel .hit{fill:var(--accent);opacity:.08}
+.hit{fill:transparent}
+.sbadge{font:800 12px "Red Hat Display",sans-serif;fill:var(--muted)}
+.sb-c{fill:var(--panel);stroke:var(--line)}
+.row.cur .sb-c{fill:var(--accent);stroke:var(--accent)}.row.cur .sbadge{fill:#fff}
+.note{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.ntext{font:500 14px "Red Hat Text",sans-serif;fill:var(--ink)}
+.pkt text{font:800 12px "Red Hat Display",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+
+/* why */
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:26px}
+.wc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative;overflow:hidden}
+.wc::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--c);opacity:.12}
+.wc b{display:block;font:800 19px "Red Hat Display",sans-serif;margin-bottom:6px;color:var(--c)}
+.wc p{font-size:15px;margin:0}
+
+/* models map */
+.maph{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:14px;font-weight:800;color:var(--muted);margin-bottom:8px}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(7,minmax(54px,auto));gap:6px 8px}
+.cell{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line);border-left:6px solid var(--c);background:var(--panel);font-weight:700;transition:background-color 180ms ease,border-color 180ms ease,transform 160ms var(--ease-out)}
+.cell:active{transform:scale(.98)}
+.cell .n{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--soft);font:900 14px "Red Hat Display",sans-serif}
+.cell small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.cell em{display:block;font-style:normal;font-size:13px;color:var(--c);font-weight:800;margin-top:2px}
+.cell.grp{background:color-mix(in srgb,var(--c) 9%,var(--panel))}
+.cell.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c)}
+.appbar{margin:18px 0 6px}
+/* journey */
+.jgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:26px;align-items:start}
+.stack{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;gap:6px}
+.stack h4{margin:0 0 4px;font:800 15px "Red Hat Display",sans-serif;display:flex;align-items:center;gap:8px}
+.stack h4 svg{width:32px;height:32px}
+.jr{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:10px 12px;border-radius:10px;border-left:5px solid var(--c);background:var(--soft);font-weight:700;font-size:15px;transition:background-color 250ms ease,transform 250ms var(--ease-out),box-shadow 250ms ease}
+.jr span{font-weight:500;font-size:13px;color:var(--muted)}
+.jr.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));transform:scale(1.03);box-shadow:0 8px 20px -12px var(--c)}
+.jc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.pdu{font:900 clamp(30px,4vw,44px) "Red Hat Display",sans-serif;line-height:1;color:var(--accent)}
+.blocks{display:flex;gap:3px;min-height:64px;align-items:stretch}
+.blk{overflow:hidden;overflow-wrap:anywhere;border:0;border-radius:8px;padding:6px 8px;color:#fff;text-align:left;font:800 13px "Red Hat Text",sans-serif;background:var(--c);display:flex;flex-direction:column;justify-content:center;animation:pop 380ms var(--ease-out) both;transition:transform 160ms var(--ease-out),box-shadow 160ms ease}
+.blk small{font:500 12px "Red Hat Mono",monospace;opacity:.85}
+.blk:active{transform:scale(.97)}
+.blk[aria-pressed=true]{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--c)}
+.wire{grid-column:1/-1;height:44px;border-radius:999px;background:var(--term);overflow:hidden;position:relative;display:flex;align-items:center;transition:box-shadow 300ms ease}
+.wire.live{box-shadow:0 0 0 2px var(--setup),0 0 30px -4px var(--setup)}
+.wire .bits{white-space:nowrap;font:700 14px "Red Hat Mono",monospace;color:#5f78c0;letter-spacing:.12em;padding-left:16px}
+.wire.live .bits{color:#9fc0ff;animation:flow 6s linear infinite}
+.wire .wl{position:absolute;right:14px;font:800 12px "Red Hat Text",sans-serif;color:#8aa0d8;background:var(--term);padding:2px 6px}
+/* devices */
+.pathw{overflow-x:auto;margin-top:26px;padding:6px 2px 10px}
+.path{position:relative;display:flex;align-items:flex-start;min-width:1100px;padding-top:46px}
+.node{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;gap:6px;background:transparent;border:0;padding:6px;border-radius:16px;transition:background-color 200ms ease,transform 160ms var(--ease-out)}
+.node:active{transform:scale(.97)}
+.node .ic{width:76px;height:76px;border-radius:50%;background:var(--panel);border:2px solid var(--line);display:grid;place-items:center;transition:border-color 250ms ease,box-shadow 250ms ease}
+.node .ic svg{width:56px;height:56px}
+.node b{font:800 14px "Red Hat Display",sans-serif;text-align:center;line-height:1.15}
+.node.act .ic{border-color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 18%,transparent)}
+.node.sel{background:var(--panel)}
+.depth{display:flex;flex-direction:column;gap:3px;width:44px}
+.depth i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--c) 18%,transparent);transition:background-color 220ms ease}
+.depth i.f{background:var(--c)}
+.depth.off i.f{background:color-mix(in srgb,var(--c) 45%,transparent)}
+.lnk{flex:1;min-width:24px;height:3px;margin-top:38px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px);position:relative}
+.lnk.cloud{flex:3;background:repeating-linear-gradient(90deg,var(--setup) 0 4px,transparent 4px 10px)}
+.lnk.cloud span{position:absolute;left:4px;right:4px;top:12px;text-align:center;line-height:1.25;font-size:13px;font-weight:700;color:var(--setup);background:var(--soft);padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.pk{position:absolute;top:0;left:0;padding:5px 10px;border-radius:999px;background:var(--accent);color:#fff;font:800 12px "Red Hat Display",sans-serif;white-space:nowrap;box-shadow:0 8px 18px -6px var(--accent);transition:transform 700ms var(--ease-io)}
+.devstat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.devstat div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.devstat span{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.devstat b{font:800 17px "Red Hat Display",sans-serif}
+.devdo{grid-column:1/-1}
+.devdo b{font:500 16px/1.5 "Red Hat Text",sans-serif}
+.extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:16px}
+.xd{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;font-size:15px}
+.xd>span{flex:none}.xd b{display:block;font:800 17px "Red Hat Display",sans-serif}
+/* devtools */
+.dt{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:14px}
+.dt-top{display:flex;gap:2px;align-items:center;background:var(--soft);border-bottom:1px solid var(--line);padding:0 8px;overflow-x:auto}
+.dt-top button{min-height:40px;padding:0 12px;border:0;background:transparent;font-weight:700;color:var(--muted);border-bottom:2px solid transparent}
+.dt-top button[aria-pressed=true]{color:var(--setup);border-bottom-color:var(--setup)}
+.dt-top .file{margin-right:auto;font:700 13px "Red Hat Mono",monospace;color:var(--ink);padding:0 8px;white-space:nowrap}
+.dt-b{padding:8px 0;max-height:520px;overflow:auto}
+.dt-sec{font:800 13px "Red Hat Text",sans-serif;padding:10px 14px 4px;color:var(--muted)}
+.dt-b button.hl{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:12px;width:100%;text-align:left;border:0;background:transparent;padding:6px 14px;font:500 13px "Red Hat Mono",monospace;transition:background-color 150ms ease}
+.dt-b button.hl:hover{background:var(--soft)}
+.dt-b button.hl[aria-pressed=true]{background:color-mix(in srgb,var(--setup) 14%,transparent)}
+.dt-b .hk{color:var(--sec);font-weight:700;overflow-wrap:anywhere}
+.dt-b .hv{overflow-wrap:anywhere}
+.ok200{display:inline-flex;align-items:center;gap:6px}.ok200::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--good)}
+.wf{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px;gap:8px 12px;align-items:center;padding:6px 14px}
+.wf .bar{height:14px;border-radius:3px;background:var(--c)}
+.wf .ms{text-align:right;font:500 13px "Red Hat Mono",monospace}
+/* status codes */
+.codes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:22px}
+.ccol{background:var(--panel);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.ccol h4{margin:0;font:900 26px "Red Hat Display",sans-serif;color:var(--c)}
+.ccol p{font-size:13px;color:var(--muted);margin:0 0 4px}
+.ccol button{min-height:38px;text-align:left;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:14px;transition:background-color 150ms ease,border-color 150ms ease,transform 160ms var(--ease-out)}
+.ccol button:active{transform:scale(.97)}
+.ccol button b{font-family:"Red Hat Mono",monospace;margin-right:6px}
+.ccol button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--panel))}
+.cbig{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.cbig .num{font:900 clamp(56px,8vw,88px) "Red Hat Display",sans-serif;line-height:.9;color:var(--c)}
+.tl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px;position:relative}
+.tl div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px}
+.tl b{display:block;font:900 22px "Red Hat Display",sans-serif;color:var(--setup)}
+.tl span{font-weight:800}
+/* protocols */
+.pbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 6px}
+.pbar input{flex:1 1 260px;min-height:46px;font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:8px}
+.proto{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:14px;padding:14px;animation:fadeIn 250ms ease both}
+.proto .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.proto b{font:900 21px "Red Hat Display",sans-serif}
+.proto .port{font:500 13px "Red Hat Mono",monospace;color:var(--muted);white-space:nowrap}
+.proto p{font-size:15px;margin:6px 0}
+.proto .ex{font-size:14px;color:var(--muted);margin:0}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:30px}
+.vsc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;border-top:6px solid var(--c)}
+.vsc h3{color:var(--c);margin-bottom:4px}
+.vsc ul{margin:10px 0 0;padding-left:20px;font-size:15px}
+.race{height:34px;border-radius:999px;background:var(--soft);position:relative;overflow:hidden;margin-top:12px}
+.race i{position:absolute;top:7px;left:8px;width:20px;height:20px;border-radius:6px;background:var(--c)}
+.racing .race i{animation:race var(--d) var(--ease-io) forwards}
+/* troubleshoot */
+.tgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(16px,3vw,32px);margin-top:26px;align-items:start}
+.ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column-reverse;gap:8px}
+.ladder button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;min-height:58px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);transition:border-color 180ms ease,background-color 180ms ease,opacity 200ms ease,transform 160ms var(--ease-out)}
+.ladder button:active{transform:scale(.98)}
+.ladder button:disabled{opacity:.42;cursor:default;transform:none}
+.ladder button.pass:disabled,.ladder button.fail:disabled{opacity:1}
+.ladder button.next{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.ladder .rn{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 14px "Red Hat Display",sans-serif;background:var(--soft)}
+.ladder .pass .rn{background:var(--good);color:#fff}.ladder .fail .rn{background:var(--bad);color:#fff}
+.ladder small{display:block;color:var(--muted);font-size:13px}
+.term{background:var(--term);color:#d6def5;border-radius:16px;overflow:hidden;box-shadow:0 30px 60px -35px rgba(0,0,0,.6)}
+.term-h{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#141e45;font:700 13px "Red Hat Text",sans-serif;color:#8a9bcc}
+.term-b{font:500 14px/1.6 "Red Hat Mono",monospace;padding:14px;min-height:280px;max-height:360px;overflow:auto;white-space:pre-wrap}
+.term-b .p{color:#7ee0c3}.term-b .e{color:#ff8a95}.term-b .y{color:#ffd479}.term-b .c{color:#8a9bcc}
+.diag{margin-top:14px}
+.diag .opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* myths */
+.myths{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:24px}
+.flip{position:relative;height:200px;border:0;padding:0;background:transparent;perspective:1000px;text-align:left}
+.flip .face{position:absolute;inset:0;border-radius:18px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;backface-visibility:hidden;transition:transform 520ms var(--ease-io)}
+.flip .fr{background:var(--panel);border:1px solid var(--line)}
+.flip .bk{background:var(--band);color:#fff;transform:rotateY(180deg)}
+.flip.on .fr{transform:rotateY(-180deg)}.flip.on .bk{transform:rotateY(0)}
+.flip .tg{font:800 13px "Red Hat Text",sans-serif}
+.flip .fr .tg{color:var(--bad)}.flip .bk .tg{color:#7ee0c3}
+.flip q{quotes:none;font:800 19px/1.25 "Red Hat Display",sans-serif}
+.flip .bk p{margin:0;font-size:15px;color:#dbe2f3}
+.flip small{color:var(--muted);font-size:13px}
+/* try */
+.tries{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:24px}
+.try{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.try p{margin:0;font-size:15px}
+.cmd{display:flex;gap:8px;align-items:center;background:var(--term);color:#fff;border-radius:10px;padding:6px 6px 6px 12px}
+.cmd code{flex:1;font-size:14px}
+.cmd .btn{min-height:36px;padding:0 12px;background:rgba(255,255,255,.12);border-color:transparent;color:#fff;font-size:14px}
+.out{background:var(--term);color:#c9d3ef;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.5;margin:0;max-height:230px;overflow:auto}
+/* practice */
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.gbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;min-height:200px}
+.gbox h4{margin:0 0 10px;font:800 15px "Red Hat Display",sans-serif;color:var(--muted)}
+.pool{display:flex;flex-wrap:wrap;gap:8px}
+.pool button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700;transition:transform 160ms var(--ease-out)}
+.pool button:active{transform:scale(.96)}
+.pool button.shake{animation:shake 360ms ease}
+.built{display:grid;gap:5px}
+.built div{padding:8px 12px;border-radius:10px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);font-weight:700;animation:pop 300ms var(--ease-out) both}
+.gstat{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.flash{max-width:640px;margin-top:20px}
+.fc{position:relative;display:block;width:100%;height:190px;border:0;padding:0;background:transparent;perspective:1000px}
+.fc .face{position:absolute;inset:0;display:grid;place-items:center;padding:20px;border-radius:18px;text-align:center;font:800 21px/1.3 "Red Hat Display",sans-serif;backface-visibility:hidden;transition:transform 450ms var(--ease-io)}
+.fc .front{background:var(--panel);border:1px solid var(--line)}
+.fc .back{background:var(--band);color:#fff;transform:rotateY(180deg)}
+.fc.flip2 .front{transform:rotateY(-180deg)}.fc.flip2 .back{transform:rotateY(0)}
+.fcc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.fcc .hint{flex:1;text-align:center;min-width:80px}
+.quiz{display:grid;gap:14px;margin-top:20px;max-width:900px}
+.qz{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.qz .qt{font-weight:700;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opts button{text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:16px;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms var(--ease-out)}
+.opts button:active{transform:scale(.98)}
+.opts button.ok{background:color-mix(in srgb,var(--good) 18%,transparent);border-color:var(--good)}
+.opts button.no{background:color-mix(in srgb,var(--bad) 14%,transparent);border-color:var(--bad)}
+.opts button:disabled{cursor:default}
+.fb{font-size:15px;color:var(--muted);margin-top:10px}
+.score{position:sticky;bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:var(--panel);border-radius:14px;padding:10px 10px 10px 16px;font-weight:700;max-width:900px;margin-top:14px;z-index:5}
+.score .btn{min-height:38px;color:var(--ink)}
+footer{padding:28px max(5vw,16px);color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@keyframes blink{50%{opacity:.2}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes rowIn{from{opacity:0;transform:translateY(-4px)}}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+@keyframes flow{to{transform:translateX(-50%)}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes race{to{left:calc(100% - 28px)}}
+@media(max-width:1000px){.sim{grid-template-columns:minmax(0,1fr)}.sim-l{border-right:0;border-bottom:1px solid var(--line)}.hero-top{grid-template-columns:minmax(0,1fr)}.codes{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.tl{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.devstat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.grid2,.tgrid,.vs,.game{grid-template-columns:minmax(0,1fr)}.jgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.jc{grid-column:1/-1;order:3}.wire{order:4}}
+@media(max-width:600px){.blk{font-size:11px;padding:5px 4px}.blk small{font-size:10px}.sim-l,.sim-r{padding:12px}.opts,.diag .opts{grid-template-columns:minmax(0,1fr)}table.t{font-size:13px}.bview{height:240px}.dt-b button.hl{grid-template-columns:minmax(0,1fr)}.wf{grid-template-columns:minmax(0,1fr) 60px}.wf .bar{grid-column:1/-1;order:3}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before{animation:none!important;transition-property:opacity,background-color,color,border-color,box-shadow!important}}
+</style>
+</head>
+<body>
+
+<nav class="top" aria-label="Lesson sections">
+  <div class="wrap">
+    <a href="#watch" data-p="watch"><span class="chk"></span>Watch it</a>
+    <a href="#why">Why layers</a>
+    <a href="#models" data-p="models"><span class="chk"></span>OSI &amp; TCP/IP</a>
+    <a href="#journey" data-p="journey"><span class="chk"></span>Encapsulation</a>
+    <a href="#devices" data-p="devices"><span class="chk"></span>Devices</a>
+    <a href="#devtools" data-p="message"><span class="chk"></span>DevTools</a>
+    <a href="#codes" data-p="codes"><span class="chk"></span>Status codes</a>
+    <a href="#protocols" data-p="protocols"><span class="chk"></span>Protocols</a>
+    <a href="#trouble" data-p="trouble"><span class="chk"></span>Fix it</a>
+    <a href="#myths" data-p="myths"><span class="chk"></span>Myths</a>
+    <a href="#try">Try it</a>
+    <a href="#practice" data-p="quiz"><span class="chk"></span>Practice</a>
+    <span class="count" id="pcount">0 done</span>
+  </div>
+</nav>
+
+<header class="hero band" id="watch">
+  <div class="wrap">
+    <div class="hero-top">
+      <div>
+        <div class="kick" style="color:#ff7fab">Networking · HTTP, OSI and TCP/IP</div>
+        <h1>What really happens in the 0.2 seconds after you press Enter?</h1>
+        <p class="lead" style="margin-top:14px">Your browser, your router, a DNS server and a web server on the other side of the world exchange about a dozen messages. Press <b style="color:#fff">Play</b> and watch every one of them.</p>
+        <div class="tags"><span class="tag">HTTP · Layer 7</span><span class="tag">Port 80 · HTTPS 443</span><span class="tag">Runs on TCP/IP</span></div>
+        <div class="analogy"><b>Think of a restaurant.</b> You (the browser) order from a waiter (HTTP). The kitchen (the server) cooks and sends the dish back. HTTP is simply the agreed rules for ordering and serving.</div>
+      </div>
+      <div>
+        <p class="lbl-s">What you see</p>
+        <div class="browser" aria-label="Browser preview">
+          <div class="bchrome"><div class="bdots"><i></i><i></i><i></i></div><div class="addr" id="addr"></div></div>
+          <div class="bload" id="bload"></div>
+          <div class="bview" id="bview"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="lbl-s">What really happens</p>
+    <div class="sim">
+      <div class="sim-l">
+        <div class="sim-bar">
+          <div class="seg" role="group" aria-label="Story" id="scTabs"></div>
+          <div class="seg" role="group" aria-label="Detail level" id="lvl">
+            <button aria-pressed="false" data-l="0">Simple</button><button aria-pressed="true" data-l="1">More detail</button>
+          </div>
+        </div>
+        <div class="dia" id="dia"></div>
+        <p class="hint">On a phone, swipe the diagram sideways. Keys: ← → to step, Space to play. Click any arrow to inspect it.</p>
+        <div class="ctrl">
+          <button class="btn" id="back" aria-label="Previous step">← Back</button>
+          <button class="btn primary" id="play">▶ Play</button>
+          <button class="btn" id="next" aria-label="Next step">Next →</button>
+          <span class="grow"></span>
+          <div class="seg" role="group" aria-label="Speed" id="spd">
+            <button aria-pressed="false" data-s="0.5">0.5×</button><button aria-pressed="true" data-s="1">1×</button><button aria-pressed="false" data-s="2">2×</button>
+          </div>
+        </div>
+        <ol class="steps" id="steps"></ol>
+        <div class="legend">
+          <span><i style="background:var(--look)"></i>Lookup (DNS)</span><span><i style="background:var(--setup)"></i>Setup (TCP)</span><span><i style="background:var(--sec)"></i>Security (TLS)</span><span><i style="background:var(--req)"></i>Request</span><span><i style="background:var(--res)"></i>Response</span><span><i style="background:var(--bad)"></i>Danger / error</span>
+        </div>
+      </div>
+      <div class="sim-r">
+        <div class="lesson" aria-live="polite"><div class="lesson-body" id="lesson"></div></div>
+        <div class="insp">
+          <div class="insp-h"><strong id="iname">Packet inspector</strong>
+            <div class="seg" role="group" aria-label="Inspector view" id="itab"><button aria-pressed="true" data-t="f">Fields</button><button aria-pressed="false" data-t="l">Layers</button><button aria-pressed="false" data-t="r">Bytes</button></div>
+          </div>
+          <div class="insp-b" id="ibody"></div>
+        </div>
+      </div>
+      <div class="sim-b">
+        <div class="caph"><h3>Packet capture <span class="hint" style="font-size:14px">— what a tool like Wireshark records</span></h3>
+          <div class="stats"><span><b id="stT">0</b>ms</span><span><b id="stP">0</b>packets</span><span><b id="stB">0</b>bytes</span></div></div>
+        <div class="cap"><table><thead><tr><th>No.</th><th>Time (s)</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Length</th><th>Info</th></tr></thead><tbody id="capb"></tbody></table></div>
+      </div>
+    </div>
+    <p class="hint" style="color:#a9b5d3;margin-top:12px">Addresses such as 203.0.113.10 are reserved for teaching. Times are typical values for a home connection. Byte views are real encodings of these messages (checksums left as zero).</p>
+  </div>
+</header>
+
+<section class="band" id="why">
+  <div class="wrap">
+    <div class="kick">Part 1 · The big idea</div>
+    <h2>Why do networks use layers?</h2>
+    <p class="lead">A <b>network model</b> splits communication into <b>layers</b>. Each layer has one job, uses the service of the layer below and serves the layer above. Your browser never needs to know if you are on Wi-Fi, 5G or fibre.</p>
+    <div class="why" id="whyList"></div>
+  </div>
+</section>
+
+<section class="band alt" id="models">
+  <div class="wrap">
+    <div class="kick">Part 2 · The two maps</div>
+    <h2>OSI and TCP/IP: two maps of the same journey</h2>
+    <p class="lead"><b>OSI</b> (7 layers, ISO, 1984) is the reference map engineers use to describe and troubleshoot. <b>TCP/IP</b> (4 layers, ARPANET, 1983) is what the internet actually runs. Click any layer, then pick an app to see which protocols it uses.</p>
+    <div class="appbar"><div class="seg" role="group" aria-label="Choose an app" id="apps"></div></div>
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <div class="maph"><span>OSI model · 7 layers</span><span>TCP/IP model · 4 layers</span></div>
+        <div class="map" id="map"></div>
+        <p class="hint" style="margin-top:10px">Memory trick, layer 7 down to 1: <b>A</b>ll <b>P</b>eople <b>S</b>eem <b>T</b>o <b>N</b>eed <b>D</b>ata <b>P</b>rocessing.</p>
+      </div>
+      <div class="explain" id="mapx"></div>
+    </div>
+    <h3 style="margin:40px 0 10px">Key differences</h3>
+    <div class="scroll"><table class="t"><thead><tr><th></th><th>OSI model</th><th>TCP/IP model</th></tr></thead><tbody id="diffs"></tbody></table></div>
+    <p class="hint" style="margin-top:10px">Neither is "better": OSI is the best map for learning and describing; TCP/IP is the real road.</p>
+  </div>
+</section>
+
+<section class="band" id="journey">
+  <div class="wrap">
+    <div class="kick">Part 3 · Encapsulation and decapsulation</div>
+    <h2>Envelopes inside envelopes</h2>
+    <p class="lead">Going <b>down</b> the sender's layers, each one wraps the data in its own header: <b>encapsulation</b>. Going <b>up</b> the receiver's layers, each header is checked and removed: <b>decapsulation</b>. Click any coloured block to look inside it.</p>
+    <div class="jgrid">
+      <div class="stack" id="stL"></div>
+      <div class="jc">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><div><span class="hint">Now it is called a</span><div class="pdu" id="jpdu">Data</div></div><span class="chip" id="jstep" style="margin:0"></span></div>
+        <div class="blocks" id="jblocks"></div>
+        <div id="jfield" class="hint" style="min-height:22px"></div>
+        <p id="jtext" style="margin:0"></p>
+        <div class="ctrl"><button class="btn" id="jback">← Back</button><button class="btn primary" id="jplay">▶ Play</button><button class="btn" id="jnext">Next →</button><button class="btn" id="jreset">Reset</button></div>
+      </div>
+      <div class="stack" id="stR"></div>
+      <div class="wire" id="wire"><div class="bits" id="bits"></div><span class="wl">the wire</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="devices">
+  <div class="wrap">
+    <div class="kick">Part 4 · Network devices</div>
+    <h2>How deep does each device look?</h2>
+    <p class="lead">Every device opens only as many envelopes as its job needs. The bars show how many layers it reads. Press <b>Send a packet</b> to follow one frame from your laptop to the web server, or click any device.</p>
+    <div class="pathw"><div class="path" id="path"></div></div>
+    <div class="ctrl" style="margin-top:6px"><button class="btn" id="dback">← Back</button><button class="btn primary" id="dplay">▶ Send a packet</button><button class="btn" id="dnext">Next →</button></div>
+    <div class="devstat" id="devstat"></div>
+    <h3 style="margin:34px 0 4px">Also on the exam</h3>
+    <div class="extras" id="extras"></div>
+  </div>
+</section>
+
+<section class="band" id="devtools">
+  <div class="wrap">
+    <div class="kick">Part 5 · See it in your own browser</div>
+    <h2>Read a real HTTP message, like a developer</h2>
+    <p class="lead">Press <b>F12</b> in Chrome or Edge, open the <b>Network</b> tab and reload any page. You will see exactly this panel. Click any line to learn what it means.</p>
+    <div class="grid2">
+      <div class="dt">
+        <div class="dt-top"><span class="file">index.html</span><div id="dtTabs" style="display:flex"></div></div>
+        <div class="dt-b" id="dtb"></div>
+      </div>
+      <div class="explain" id="dtx" style="position:sticky;top:80px"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="codes">
+  <div class="wrap">
+    <div class="kick">Part 6 · Status codes</div>
+    <h2>Every response starts with a three-digit code</h2>
+    <p class="lead">The first digit tells you who is responsible: <b>2</b> = success, <b>3</b> = look elsewhere, <b>4</b> = the client asked badly, <b>5</b> = the server failed. Click a code.</p>
+    <div class="codes" id="codeCols"></div>
+    <div class="explain" id="codex" style="margin-top:16px"></div>
+    <div class="grid2">
+      <div><h3 style="margin-bottom:8px">Methods (verbs)</h3><table class="t" id="methods"></table></div>
+      <div><h3 style="margin-bottom:8px">HTTP at a glance</h3><table class="t" id="glance"></table></div>
+    </div>
+    <h3 style="margin:36px 0 0">HTTP through the years</h3>
+    <div class="tl" id="tl"></div>
+  </div>
+</section>
+
+<section class="band" id="protocols">
+  <div class="wrap">
+    <div class="kick">Part 7 · Protocols</div>
+    <h2>Protocol finder</h2>
+    <p class="lead">A protocol is an agreed set of rules for one job. Search by name, job or port number (try <b>443</b>, <b>email</b> or <b>ping</b>), or filter by TCP/IP layer.</p>
+    <div class="pbar">
+      <input type="search" id="psearch" placeholder="Search protocols…" aria-label="Search protocols">
+      <div class="seg" role="group" aria-label="Filter by layer" id="pfilter"></div>
+    </div>
+    <p class="hint" id="pcountx" aria-live="polite"></p>
+    <div class="pgrid" id="pgrid"></div>
+    <h3 style="margin:40px 0 0">The Transport layer's big choice: TCP or UDP?</h3>
+    <div class="vs" id="vs">
+      <div class="vsc" style="--c:var(--setup)"><h3>TCP · reliable</h3><p class="hint">Like registered mail with tracking</p><ul><li>Three-way handshake before sending</li><li>Numbers every byte, resends anything lost</li><li>Delivers in the right order</li><li>Slower start, more overhead (20-byte header)</li><li>Used by: web pages, email, file downloads</li></ul><div class="race" style="--c:var(--setup);--d:2.4s"><i></i></div></div>
+      <div class="vsc" style="--c:var(--look)"><h3>UDP · fast</h3><p class="hint">Like shouting across a room</p><ul><li>No handshake, just send</li><li>No resending: a lost packet stays lost</li><li>May arrive out of order</li><li>Tiny 8-byte header, very low delay</li><li>Used by: video calls, online games, DNS, live streams</li></ul><div class="race" style="--c:var(--look);--d:1.1s"><i></i></div></div>
+    </div>
+    <button class="btn" id="raceBtn" style="margin-top:12px">▶ Race them</button>
+    <p class="hint" style="margin-top:8px">In a live video call, a late packet is useless, so speed wins: UDP. For a file, every byte matters: TCP.</p>
+  </div>
+</section>
+
+<section class="band alt" id="trouble">
+  <div class="wrap">
+    <div class="kick">Part 8 · Troubleshooting game</div>
+    <h2>Mystery: "The website won't open!"</h2>
+    <p class="lead">A fault is hidden somewhere in the network. Run real commands from the <b>bottom layer up</b>, just like a network technician. When a check fails, name the broken part.</p>
+    <div class="tgrid">
+      <div><ol class="ladder" id="ladder"></ol><button class="btn" id="newM" style="margin-top:12px">New mystery</button></div>
+      <div>
+        <div class="term"><div class="term-h"><span class="bdots"><i></i><i></i><i></i></span>Command Prompt</div><div class="term-b" id="termb" aria-live="polite"></div></div>
+        <div id="diag" class="diag"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="myths">
+  <div class="wrap">
+    <div class="kick">Part 9 · Myths and mix-ups</div>
+    <h2>Common myths, busted</h2>
+    <p class="lead">Read each myth and decide if you believe it. Then click the card to flip it.</p>
+    <div class="myths" id="mythList"></div>
+  </div>
+</section>
+
+<section class="band alt" id="try">
+  <div class="wrap">
+    <div class="kick">Part 10 · Try it yourself</div>
+    <h2>Run the real tools</h2>
+    <p class="lead">These commands work in Windows Command Prompt, macOS Terminal or Linux. The output below each is a sample. Yours will show real addresses and times.</p>
+    <div class="tries" id="tries"></div>
+  </div>
+</section>
+
+<section class="band" id="practice">
+  <div class="wrap">
+    <div class="kick">Part 11 · Practice</div>
+    <h2>Build it, flip it, prove it</h2>
+    <h3 style="margin-top:20px">Game: build the OSI stack</h3>
+    <p class="hint" style="margin-top:6px">Click the layers in order from layer 7 (top) down to layer 1. Beat your best time.</p>
+    <div class="game">
+      <div class="gbox"><h4>Pick the next layer</h4><div class="pool" id="pool"></div></div>
+      <div class="gbox"><h4>Your stack</h4><div class="built" id="built"></div></div>
+    </div>
+    <div class="gstat"><span id="gmsg" class="hint" style="font-size:15px"></span><button class="btn" id="greset">Shuffle again</button></div>
+
+    <h3 style="margin-top:40px">Flashcards</h3>
+    <div class="flash">
+      <button class="fc" id="fc" aria-label="Flashcard. Click to flip."><span class="face front" id="fcq"></span><span class="face back" id="fca"></span></button>
+      <div class="fcc"><button class="btn" id="fcp">← Previous</button><span id="fcn" class="hint"></span><button class="btn" id="fcf">Flip</button><button class="btn" id="fcx">Next →</button></div>
+    </div>
+
+    <h3 style="margin-top:40px">Quiz</h3>
+    <div class="quiz" id="qz"></div>
+    <div class="score"><span id="qscore">Score: 0</span><button class="btn" id="qreset">Start again</button></div>
+  </div>
+</section>
+
+<footer><div class="wrap">How the Web Works: an interactive lesson on HTTP, OSI and TCP/IP for classroom use. Model, device, protocol and troubleshooting content adapted from the Networking Models Interactive Lab. Standards: RFC 9110 and 9112 (HTTP), RFC 9293 (TCP), RFC 768 (UDP), RFC 791 (IPv4), RFC 1035 (DNS), RFC 8446 (TLS 1.3), ISO/IEC 7498-1 (OSI).</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- progress ---------- */
+const prog=store.get('httpLab.progress',{});
+function done(k){if(prog[k])return;prog[k]=1;store.set('httpLab.progress',prog);paintProg()}
+function paintProg(){const a=$$('nav.top a[data-p]');let n=0;a.forEach(x=>{const d=!!prog[x.dataset.p];x.classList.toggle('done',d);n+=d});$('#pcount').textContent=`${n} of ${a.length} done`}
+paintProg();
+
+/* ---------- icons ---------- */
+const ICONS={
+ lap:'<rect x="-18" y="-15" width="36" height="25" rx="3" class="db"/><rect x="-14" y="-11" width="28" height="17" rx="1" class="ds"/><path d="M-24 12h48l-4 6h-40z" class="db"/>',
+ rt:'<path d="M-12 0v-15M12 0v-15" class="dl"/><circle cx="-12" cy="-16" r="3" class="da"/><circle cx="12" cy="-16" r="3" class="da"/><rect x="-22" y="0" width="44" height="15" rx="4" class="db"/><circle cx="-13" cy="7.5" r="2.2" class="led"/><circle cx="-6" cy="7.5" r="2.2" class="led b"/><circle cx="1" cy="7.5" r="2.2" class="led c"/>',
+ dns:'<rect x="-15" y="-19" width="30" height="38" rx="3" class="db"/><path d="M-9 -19v38" class="dl"/><path d="M-4 -10h13M-4 -4h13M-4 2h9M-4 8h11" class="dl"/>',
+ net:'<circle r="19" class="db"/><ellipse rx="8" ry="19" class="dl"/><path d="M-19 0h38M-16 -10h32M-16 10h32" class="dl"/>',
+ srv:'<rect x="-17" y="-20" width="34" height="12" rx="2" class="db"/><rect x="-17" y="-6" width="34" height="12" rx="2" class="db"/><rect x="-17" y="8" width="34" height="12" rx="2" class="db"/><circle cx="-10" cy="-14" r="2" class="led"/><circle cx="-10" cy="0" r="2" class="led b"/><circle cx="-10" cy="14" r="2" class="led c"/><path d="M0 -14h10M0 0h10M0 14h10" class="dl"/>',
+ ap:'<path d="M-12 -6a17 17 0 0 1 24 0M-7 -1a10 10 0 0 1 14 0" class="dl"/><circle cy="4" r="2.5" class="da"/><ellipse cy="13" rx="20" ry="6" class="db"/>',
+ sw:'<rect x="-23" y="-9" width="46" height="18" rx="3" class="db"/><rect x="-18" y="-3" width="5" height="6" class="ds"/><rect x="-10" y="-3" width="5" height="6" class="ds"/><rect x="-2" y="-3" width="5" height="6" class="ds"/><rect x="6" y="-3" width="5" height="6" class="ds"/><circle cx="17" cy="0" r="2" class="led"/>',
+ mo:'<path d="M-7 -12q7 -7 14 0M-12 -17q12 -11 24 0" class="dl"/><rect x="-17" y="-6" width="34" height="20" rx="4" class="db"/><circle cx="-9" cy="4" r="2.2" class="led"/><circle cx="-2" cy="4" r="2.2" class="led b"/>',
+ fw:'<rect x="-19" y="-15" width="38" height="30" rx="2" class="dw"/><path d="M-19 -5h38M-19 5h38M-6 -15v10M8 -5v10M-6 5v10M12 -15v10M-14 -5v10" class="dl"/>',
+ hub:'<rect x="-21" y="-7" width="42" height="14" rx="3" class="db"/><path d="M-14 -7v-8M-4 -7v-8M6 -7v-8M16 -7v-8" class="dl"/>',
+ rep:'<path d="M-20 0h10M10 0h10" class="dl"/><rect x="-10" y="-9" width="20" height="18" rx="3" class="db"/><path d="M-5 0h10M2 -3l3 3-3 3" class="dl"/>'
+};
+const ico=(k,size)=>`<svg viewBox="-28 -28 56 56" ${size?`width="${size}" height="${size}"`:''} aria-hidden="true">${ICONS[k]}</svg>`;
+
+/* ---------- byte builders ---------- */
+const u16=n=>[n>>8&255,n&255],u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255];
+const enc=s=>[...new TextEncoder().encode(s)];
+const qname=n=>n.split('.').flatMap(l=>[l.length,...enc(l)]).concat(0);
+const dnsQ=(id,n)=>[...u16(id),...u16(0x0100),...u16(1),...u16(0),...u16(0),...u16(0),...qname(n),...u16(1),...u16(1)];
+const dnsA=(id,n,ip)=>[...u16(id),...u16(0x8180),...u16(1),...u16(1),...u16(0),...u16(0),...qname(n),...u16(1),...u16(1),0xc0,0x0c,...u16(1),...u16(1),...u32(3600),...u16(4),...ip];
+const tcp=(s,d,seq,ack,fl)=>[...u16(s),...u16(d),...u32(seq),...u32(ack),0x50,fl,...u16(64240),0,0,0,0];
+function rnd(n,seed){const a=[];let x=seed;for(let i=0;i<n;i++){x=(x*1103515245+12345)>>>0;a.push(x>>>16&255)}return a}
+function hexdump(b){let o='';for(let i=0;i<b.length;i+=16){const r=b.slice(i,i+16);const h=r.map(x=>x.toString(16).padStart(2,'0')).join(' ');o+='<span class="off">'+i.toString(16).padStart(4,'0')+'</span>  '+h.padEnd(47,' ')+'  '+esc(r.map(x=>x>31&&x<127?String.fromCharCode(x):'.').join(''))+'\n'}return o}
+const CRLF='\r\n';
+function http(start,heads,body=''){const h=heads.slice();if(body)h.push('Content-Length: '+enc(body).length);return start+CRLF+h.join(CRLF)+CRLF+CRLF+body}
+
+/* ---------- messages ---------- */
+const HOST='www.example.com',SRV=[203,0,113,10];
+const html='<!DOCTYPE html><html><head><link rel="stylesheet" href="/style.css"><title>Example</title></head><body><h1>Hello!</h1></body></html>';
+const css='body{font-family:sans-serif}h1{color:#e0115f}';
+const T={
+ get:http('GET /index.html HTTP/1.1',['Host: '+HOST,'User-Agent: Mozilla/5.0 (Windows NT 10.0)','Accept: text/html','Connection: keep-alive']),
+ ok:http('HTTP/1.1 200 OK',['Content-Type: text/html; charset=UTF-8','Cache-Control: max-age=3600'],html),
+ getc:http('GET /style.css HTTP/1.1',['Host: '+HOST,'Accept: text/css','Connection: keep-alive']),
+ okc:http('HTTP/1.1 200 OK',['Content-Type: text/css'],css),
+ g404:http('GET /old-page HTTP/1.1',['Host: '+HOST,'Accept: text/html','Connection: keep-alive']),
+ r404:http('HTTP/1.1 404 Not Found',['Content-Type: text/html'],'<h1>404 - Page not found</h1>'),
+ post:http('POST /login HTTP/1.1',['Host: '+HOST,'Content-Type: application/x-www-form-urlencoded'],'username=sara&password=sunflower22')
+};
+const F=(a,b,c)=>[a,b,c];
+const tcpM=(o)=>Object.assign({l4:'tcp',col:'TCP',ctl:true,kind:'setup'},o);
+const M={
+ dq:{path:[0,1,2],tag:'DNS',label:'Where is www.example.com?',kind:'look',proto:'DNS over UDP · port 53',col:'DNS',l4:'udp',sp:51000,dp:53,t:0,info:'Standard query 0x1a2b A www.example.com',bytes:()=>dnsQ(0x1a2b,HOST),
+  fields:[F('From','192.168.1.10 : 51000','Your laptop, using a random high port'),F('To','8.8.8.8 : 53','A public DNS resolver. Port 53 = DNS'),F('ID','0x1A2B','Lets the answer be matched to this question'),F('Question',HOST+', type A','Type A = give me the IPv4 address')]},
+ da:{path:[2,1,0],tag:'DNS',label:'It is 203.0.113.10',kind:'look',proto:'DNS over UDP · port 53',col:'DNS',l4:'udp',sp:53,dp:51000,t:.024,info:'Standard query response 0x1a2b A www.example.com A 203.0.113.10',bytes:()=>dnsA(0x1a2b,HOST,SRV),
+  fields:[F('ID','0x1A2B','Same number as the question'),F('Answer','203.0.113.10','The IP address of the web server'),F('TTL','3600 s','You may cache (remember) this answer for 1 hour')]},
+ syn:tcpM({path:[0,1,3,4],tag:'SYN',label:'SYN · can we talk?',proto:'TCP · port 52344 → 80',sp:52344,dp:80,t:.025,info:'52344 → 80 [SYN] Seq=1000 Win=64240 Len=0',bytes:()=>tcp(52344,80,1000,0,0x02),
+  fields:[F('Ports','52344 → 80','Random port on your laptop → port 80 (HTTP) on the server'),F('Flag','SYN','"Synchronise": I want to open a connection'),F('Seq','1000','My random starting number for counting bytes')]}),
+ sa:tcpM({path:[4,3,1,0],tag:'SYN-ACK',label:'SYN-ACK · yes, hear me?',proto:'TCP · port 80 → 52344',sp:80,dp:52344,t:.061,info:'80 → 52344 [SYN, ACK] Seq=5000 Ack=1001 Len=0',bytes:()=>tcp(80,52344,5000,1001,0x12),
+  fields:[F('Flags','SYN + ACK','I agree, and here is my own starting number'),F('Seq','5000','The server\u2019s starting number'),F('Ack','1001','"I got your 1000; send 1001 next"')]}),
+ ack:tcpM({path:[0,1,3,4],tag:'ACK',label:'ACK · yes!',proto:'TCP · port 52344 → 80',sp:52344,dp:80,t:.062,info:'52344 → 80 [ACK] Seq=1001 Ack=5001 Len=0',bytes:()=>tcp(52344,80,1001,5001,0x10),
+  fields:[F('Flag','ACK','"Got it." The connection is now open'),F('Ack','5001','"I got your 5000"')]}),
+ get:{path:[0,1,3,4],tag:'GET',label:'GET /index.html',kind:'req',proto:'HTTP/1.1 over TCP · port 80',col:'HTTP',l4:'tcp',sp:52344,dp:80,t:.0623,info:'GET /index.html HTTP/1.1',text:T.get,
+  fields:[F('Method','GET','"Please give me": read-only, changes nothing'),F('Path','/index.html','Which file on the server'),F('Version','HTTP/1.1','Which version of the rules'),F('Host',HOST,'Which website (one server can host thousands)'),F('User-Agent','Mozilla/5.0 …','Which browser and system you use'),F('Accept','text/html','Kinds of file the browser can show')]},
+ ok:{path:[4,3,1,0],tag:'200',label:'200 OK + the HTML file',kind:'res',proto:'HTTP/1.1 over TCP · port 80',col:'HTTP',l4:'tcp',sp:80,dp:52344,t:.101,info:'HTTP/1.1 200 OK  (text/html)',text:T.ok,
+  fields:[F('Status','200 OK','It worked. Here is your file'),F('Content-Type','text/html','The body is a web page'),F('Content-Length',enc(html).length+' bytes','Size of the body, so the browser knows when it has all of it'),F('Cache-Control','max-age=3600','Keep a copy for 1 hour'),F('Body','<!DOCTYPE html>…','The page itself')]},
+ getc:{path:[0,1,3,4],tag:'GET',label:'GET /style.css',kind:'req',proto:'HTTP/1.1 · same connection',col:'HTTP',l4:'tcp',sp:52344,dp:80,t:.140,info:'GET /style.css HTTP/1.1',text:T.getc,
+  fields:[F('Method','GET','Another "please give me"'),F('Path','/style.css','The style sheet the HTML asked for'),F('Connection','keep-alive','Reuse the open TCP connection: no new handshake')]},
+ okc:{path:[4,3,1,0],tag:'200',label:'200 OK + the CSS file',kind:'res',proto:'HTTP/1.1 · same connection',col:'HTTP',l4:'tcp',sp:80,dp:52344,t:.178,info:'HTTP/1.1 200 OK  (text/css)',text:T.okc,
+  fields:[F('Status','200 OK','It worked'),F('Content-Type','text/css','The body is a style sheet (colours, fonts, layout)')]},
+ g404:{path:[0,1,3,4],tag:'GET',label:'GET /old-page',kind:'req',proto:'HTTP/1.1 · reused connection',col:'HTTP',l4:'tcp',sp:52344,dp:80,t:5.210,info:'GET /old-page HTTP/1.1',text:T.g404,
+  fields:[F('Method','GET','Please give me…'),F('Path','/old-page','A page that was deleted'),F('Connection','keep-alive','Same TCP connection as before')]},
+ r404:{path:[4,3,1,0],tag:'404',label:'404 Not Found',kind:'bad',proto:'HTTP/1.1 · reused connection',col:'HTTP',l4:'tcp',sp:80,dp:52344,t:5.248,info:'HTTP/1.1 404 Not Found  (text/html)',text:T.r404,
+  fields:[F('Status','404 Not Found','The server works, but this page does not exist'),F('Body','<h1>404 …','A small error page the server sends anyway')]},
+ post:{path:[0,1,3,4],tag:'POST',label:'POST /login (password visible!)',kind:'bad',proto:'HTTP · port 80 · NOT encrypted',col:'HTTP',l4:'tcp',sp:52346,dp:80,t:0,info:'POST /login HTTP/1.1  (application/x-www-form-urlencoded)',text:T.post,danger:true,
+  fields:[F('Method','POST','"Here is some data for you" (a form)'),F('Path','/login','The login page'),F('Body','username=sara&password=sunflower22','Plain text! Anyone on the Wi-Fi can read this')]},
+ ch:{path:[0,1,3,4],tag:'HELLO',label:'Client Hello + key share',kind:'sec',proto:'TLS 1.3 · port 443',col:'TLSv1.3',l4:'tcp',sp:52350,dp:443,t:.040,info:'Client Hello (SNI=www.example.com)',bytes:()=>[0x16,3,1,0,0xc4,1,0,0,0xc0,3,3,...rnd(48,7)],
+  fields:[F('Type','ClientHello','Starts the secure handshake'),F('Port','443','HTTPS uses port 443'),F('Server name (SNI)',HOST,'Which site: still visible to others'),F('Key share','(random numbers)','Half of the key-agreement maths')]},
+ sh:{path:[4,3,1,0],tag:'CERT',label:'Server Hello + certificate',kind:'sec',proto:'TLS 1.3 · port 443',col:'TLSv1.3',l4:'tcp',sp:443,dp:52350,t:.076,info:'Server Hello, Certificate, Finished',bytes:()=>[0x16,3,3,0,0x7a,2,0,0,0x76,3,3,...rnd(48,11)],
+  fields:[F('Type','ServerHello','The server agrees how to encrypt'),F('Certificate',HOST,'A digital ID signed by a trusted certificate authority'),F('Key share','(random numbers)','The other half. Both sides can now compute the same secret key')]},
+ fin:{path:[0,1,3,4],tag:'FIN',label:'Finished · key ready',kind:'sec',proto:'TLS 1.3 · port 443',col:'TLSv1.3',l4:'tcp',sp:52350,dp:443,t:.077,info:'Finished',bytes:()=>[0x17,3,3,0,0x35,...rnd(40,19)],
+  fields:[F('Type','Finished','"I checked everything. From now on, we talk in secret."')]},
+ enc:{path:[0,1,3,4],tag:'DATA',label:'Encrypted login',kind:'res',proto:'HTTPS = HTTP inside TLS · port 443',col:'TLSv1.3',l4:'tcp',sp:52350,dp:443,t:.078,info:'Application Data',bytes:()=>[0x17,3,3,0,0x60,...rnd(64,23)],
+  fields:[F('Record','Application data','Your POST /login, scrambled'),F('To','203.0.113.10 : 443','Still visible: which server'),F('Contents','8f 3a c1 9e …','Unreadable without the secret key')]}
+};
+const payload=m=>m.ctl?0:(m.text?enc(m.text).length:m.bytes().length);
+const flen=m=>14+20+(m.l4==='udp'?8:20)+payload(m);
+
+/* ---------- stories ---------- */
+const P=[{n:'Your laptop',ip:'192.168.1.10',ic:'lap'},{n:'Home router',ip:'192.168.1.1',ic:'rt'},{n:'DNS resolver',ip:'8.8.8.8',ic:'dns'},{n:'Internet',ip:'many routers',ic:'net'},{n:'Web server',ip:'203.0.113.10',ic:'srv'}];
+const urlCard=`<div class="card"><div class="url"><span style="background:color-mix(in srgb,var(--sec) 18%,transparent)">http://</span><span style="background:color-mix(in srgb,var(--look) 20%,transparent)">www.example.com</span><span style="background:color-mix(in srgb,var(--req) 16%,transparent)">/index.html</span></div><div class="url-k"><b>http://</b><span>Scheme: which protocol to use</span><b>www.example.com</b><span>Host: which computer</span><b>/index.html</b><span>Path: which file</span></div></div>`;
+const U1='http://www.example.com/index.html';
+const S=[
+ {name:'Normal visit',steps:[
+  {t:'Read the address',chip:'Inside your browser',note:[0,'Splits the URL into parts'],msgs:[],card:urlCard,b:{url:U1,lock:'warn',view:'blank',type:1},
+   s:'You type the URL and press Enter. The browser splits it into the <b>scheme</b> (http: which protocol), the <b>host</b> (www.example.com: which computer) and the <b>path</b> (/index.html: which file).',
+   d:'Computers find each other by <b>IP addresses</b>, not names. The browser first checks its own cache; only if the address is not saved does it ask DNS.',
+   life:'You know a friend\u2019s name, but you need their phone number before you can call.'},
+  {t:'Find the server\u2019s IP address (DNS)',chip:'DNS · Application layer · UDP 53',msgs:['dq','da'],b:{view:'load',st:'Resolving host…'},
+   s:'Your laptop sends one small <b>UDP</b> message to a DNS resolver: "What is the A record for www.example.com?" The reply, <b>203.0.113.10</b>, arrives about <b>24 ms</b> later.',
+   d:'DNS uses UDP because one question and one answer need no connection. The answer comes with a <b>TTL</b> of 3600 s, so it is cached for an hour. Behind the scenes the resolver may ask the root, .com and example.com name servers in turn.',
+   life:'Your phone\u2019s contacts app: type a name, get a number.'},
+  {t:'Open a connection (TCP three-way handshake)',chip:'TCP · Transport layer',msgs:['syn','sa','ack'],b:{view:'load',st:'Connecting to www.example.com…'},
+   s:'HTTP needs a reliable connection, so TCP opens one: <b>SYN → SYN-ACK → ACK</b>. This costs one <b>round trip</b> (about 36 ms here) before any web data moves.',
+   d:'Each side picks a random starting <b>sequence number</b>. From now on every byte is numbered, acknowledged and resent if lost. Your home router also does <b>NAT</b>: it swaps your private address 192.168.1.10 for your home\u2019s single public address before the packet reaches the internet.',
+   life:'A phone call: "Hello, can you hear me?" "Yes, can you hear me?" "Yes!" Only then do you start talking.'},
+  {t:'Send the request (HTTP GET)',chip:'HTTP · Application layer',msgs:['get'],b:{view:'load',st:'Waiting for www.example.com…'},
+   s:'The browser sends <b>GET /index.html HTTP/1.1</b>, then header lines such as <b>Host</b>, <b>User-Agent</b> and <b>Accept</b>, then a blank line.',
+   d:'HTTP/1.1 is plain text: open <b>Bytes</b> and you can read it letter by letter. The Host header is required because one server (one IP address) can host thousands of websites. This is called <b>virtual hosting</b>.',
+   life:'Ordering at a counter: what you want (method + path), plus the details (headers).'},
+  {t:'Receive the response (200 OK)',chip:'HTTP · Application layer',msgs:['ok'],b:{view:'plain',st:'Transferring data from www.example.com…'},
+   s:'About 39 ms later the server replies <b>200 OK</b>. The headers describe the content (Content-Type, Content-Length, Cache-Control), then the <b>body</b> carries the HTML. Look at the browser: the page appears, but it is plain.',
+   d:'The wait between sending the request and the first byte of the reply is called <b>TTFB</b> (time to first byte), a key website speed measure. Browsers start drawing as soon as HTML arrives, before the styles.',
+   life:'The waiter brings your dish with a receipt that describes it.'},
+  {t:'Fetch the extras and show the page',chip:'Inside your browser',msgs:['getc','okc'],b:{view:'styled',st:''},
+   s:'The HTML says it needs <b>/style.css</b>, so the browser asks again on the <b>same</b> connection. When the CSS arrives, watch the page snap into its real design. Total: <b>178 ms</b>.',
+   d:'A typical web page needs dozens of requests: images, scripts, fonts. HTTP is <b>stateless</b>: every request stands alone, so <b>cookies</b> are how sites remember you. HTTP/2 and HTTP/3 send many requests at once over one connection to make this faster.',
+   life:'Flat-pack furniture: the instructions (HTML) tell you which extra parts (CSS, images) to collect.'}
+ ]},
+ {name:'404 Not Found',steps:[
+  {t:'Reuse the open connection',chip:'TCP · keep-alive',note:[3,'TCP connection still open'],msgs:[],b:{url:'http://www.example.com/old-page',lock:'warn',view:'styled',type:1,st:''},
+   s:'Five seconds later you click an old link to <b>/old-page</b>. The TCP connection is still open (<b>keep-alive</b>) and the DNS answer is cached, so the request goes out immediately: no lookup, no handshake.',
+   d:'A new TCP connection costs a full round trip (and TLS adds more), so browsers keep connections open for reuse.',
+   life:'Staying on the phone instead of hanging up and redialling for every question.'},
+  {t:'Ask for a page that is gone',chip:'HTTP · request',msgs:['g404'],b:{view:'load',st:'Waiting for www.example.com…'},
+   s:'The browser sends <b>GET /old-page HTTP/1.1</b>. Nothing about the request is unusual: the server cannot know the page is missing until it looks.',d:'The server checks its files or routes. There is no match for /old-page.',life:'Asking a shopkeeper for an item: they must check the shelves first.'},
+  {t:'The server replies 404',chip:'HTTP · response',msgs:['r404'],b:{view:'nf',st:''},
+   s:'The server replies <b>404 Not Found</b> with a small HTML error page. The connection stays healthy.',d:'<b>4xx</b> codes mean the client asked for something wrong; <b>5xx</b> codes mean the server failed. A site that moved a page should reply <b>301 Moved Permanently</b> with a Location header so the browser follows automatically.',life:'"Sorry, we don\u2019t sell that." The shop is open; the item isn\u2019t there.'},
+  {t:'Read the error correctly',chip:'Inside your browser',note:[0,'Shows the error page'],msgs:[],b:{view:'nf',st:''},
+   s:'The server is <b>up and working</b>: it answered! Only this address does not exist. Check the URL for typos or start from the home page.',
+   d:'Search engines drop 404 pages from their results over time. That\u2019s why websites use 301 redirects when they move content.',
+   life:'A wrong house number: the street exists, that house doesn\u2019t.'}
+ ]},
+ {name:'Someone listening',spy:1,steps:[
+  {t:'Log in over plain HTTP',chip:'HTTP · NOT encrypted',msgs:['post'],b:{url:'http://www.example.com/login',lock:'warn',view:'login',type:1,st:'Sending request…'},
+   s:'In a café you log in to a site using plain <b>http://</b>. The browser sends <b>POST /login</b> with your password in the body as ordinary text. Open <b>Bytes</b>: anyone on the same Wi-Fi with a packet sniffer such as Wireshark can read it.',
+   d:'On open Wi-Fi every nearby device can receive the radio signals. Plain HTTP also lets someone in the middle <b>change</b> the page you receive, for example to inject malware. Browsers now label such pages "Not secure".',
+   life:'Sending your password on a postcard: every postal worker can read it.'},
+  {t:'Lock it with HTTPS (TLS handshake)',chip:'TLS 1.3 · port 443',msgs:['ch','sh','fin'],b:{url:'https://www.example.com/login',lock:'ok',view:'login',type:1,st:'Establishing secure connection…'},
+   s:'With <b>https://</b> the browser first runs a <b>TLS handshake</b> on port 443. Both sides exchange <b>key shares</b>: maths that lets them compute the same secret key without ever sending it. The server also shows its <b>certificate</b>, a digital ID signed by a trusted authority.',
+   d:'TLS 1.3 needs only one round trip. The browser checks the certificate matches www.example.com, has not expired and is signed by an authority it trusts. A TCP handshake still happens first; it is hidden here to keep the story short.',
+   life:'Two people agree on a secret code in public so cleverly that eavesdroppers can\u2019t work it out.'},
+  {t:'Send the login safely',chip:'HTTPS · encrypted',msgs:['enc'],b:{view:'welcome',st:''},
+   s:'The same POST /login now travels as encrypted <b>Application Data</b>. The stranger sees only random-looking bytes. They can still see the server\u2019s IP and name (SNI), but not the page, the password or the cookies.',
+   d:'The padlock means the connection is private and the server proved its identity. It does <b>not</b> mean the website is honest: scam sites can get certificates too.',
+   life:'The postcard is now inside a locked box that only the bank can open.'}
+ ]}
+];
+
+/* ---------- browser mock ---------- */
+const LOCK='<svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>';
+const WARN='<svg viewBox="0 0 16 16"><path d="M8 1l7.5 14H.5zM7 6v4h2V6zm0 5v2h2v-2z"/></svg>';
+const VIEWS={
+ blank:'<div class="bv bv-blank"><div><b>New tab</b>Type an address, then press Enter</div></div>',
+ load:st=>`<div class="bv bv-load"><span class="spin"></span><span>${st}</span></div>`,
+ plain:'<div class="bv bv-plain"><h1>Hello!</h1><p>This page arrived in 101 milliseconds.</p><p><a>Read more…</a></p></div>',
+ styled:'<div class="bv bv-styled"><div class="bv-card"><b>Hello!</b>Delivered by HTTP in 178 ms and styled by /style.css.<br><span class="bv-btn">Read more</span></div></div>',
+ nf:'<div class="bv bv-nf"><div><b>404</b><p style="font-weight:700;margin:6px 0 2px">Page not found</p><span style="color:#6b7591;font-size:14px">The server is fine. This page isn\u2019t.</span></div></div>',
+ login:'<div class="bv bv-login"><div class="f"><b>Sign in</b>Username<span class="in">sara</span>Password<span class="in">••••••••••••</span><span class="bv-btn" style="text-align:center">Log in</span></div></div>',
+ welcome:'<div class="bv bv-styled"><div class="bv-card"><b>Welcome back, Sara</b>Your password travelled encrypted.</div></div>'
+};
+let bUrl='',bLock='';
+function browserState(animate,id){
+ const st=S[sc].steps,n=st.length;let url='',lock='';
+ for(let i=0;i<=step;i++){if(st[i].b.url){url=st[i].b.url;lock=st[i].b.lock}}
+ const b=st[step].b,lk=lock==='ok'?`<span class="lockc ok">${LOCK}</span>`:`<span class="lockc warn">${WARN}Not secure</span>`;
+ const addr=$('#addr');
+ if(animate&&b.type&&!reduce){addr.innerHTML=lk+'<span class="txt"></span><span class="caret"></span>';const tx=addr.querySelector('.txt');(async()=>{for(let i=1;i<=url.length;i++){if(id!==run)break;tx.textContent=url.slice(0,i);await sleep(26/spd)}if(id===run)tx.textContent=url})()}
+ else addr.innerHTML=lk+`<span class="txt">${esc(url)}</span>`;
+ const v=typeof VIEWS[b.view]==='function'?VIEWS[b.view](b.st):VIEWS[b.view];
+ $('#bview').innerHTML=v+(b.st&&b.view!=='load'?`<span class="bstat">${b.st}</span>`:'');
+ const bl=$('#bload');bl.style.transform=`scaleX(${(step+1)/n})`;bl.style.opacity=step===n-1?.25:1;
+}
+
+/* ---------- simulator ---------- */
+const X=i=>100+i*140,Y0=166,RH=52;
+let sc=0,step=0,lvl=1,spd=1,tab='f',sel=null,playing=false,run=0,rows=[],shown=new Set();
+const kc=k=>`var(--${k})`;
+function buildRows(){rows=[];S[sc].steps.forEach((st,si)=>{if(!st.msgs.length)rows.push({si,note:st.note});st.msgs.forEach(k=>rows.push({si,k}))})}
+function draw(){
+ buildRows();const W=740,H=Y0+rows.length*RH+10,st=S[sc];
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sequence diagram of messages between five devices"><defs>${['look','setup','sec','req','res','bad'].map(k=>`<marker id="ah-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${kc(k)}"/></marker>`).join('')}<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+ P.forEach((p,i)=>{const sp=st.spy&&i===1;s+=`<line class="life-l" x1="${X(i)}" y1="128" x2="${X(i)}" y2="${H-6}"/><circle class="halo" id="ha${i}" cx="${X(i)}" cy="44" r="42"/><circle class="pc" id="pc${i}" cx="${X(i)}" cy="44" r="32"/><g transform="translate(${X(i)},44) scale(.95)">${ICONS[p.ic]}</g><text class="pname" x="${X(i)}" y="98" text-anchor="middle">${sp?'Café Wi-Fi':p.n}</text><text class="${sp?'spy':'pip'}" x="${X(i)}" y="116" text-anchor="middle">${sp?'a stranger listens here':p.ip}</text>`+(sp?`<circle cx="${X(i)+24}" cy="18" r="10" fill="var(--bad)"/><circle cx="${X(i)+24}" cy="18" r="3.5" fill="#fff"/>`:'')});
+ let seen={};
+ rows.forEach((r,ri)=>{const y=Y0+ri*RH,first=!seen[r.si];seen[r.si]=1;
+  s+=`<g class="row" data-ri="${ri}" data-si="${r.si}"><rect class="hit" x="52" y="${y-30}" width="${W-60}" height="${RH-2}" rx="8"/>`;
+  if(first)s+=`<circle class="sb-c" cx="26" cy="${y-4}" r="13"/><text class="sbadge" x="26" y="${y}" text-anchor="middle">${r.si+1}</text>`;
+  if(r.k){const m=M[r.k],a=X(m.path[0]),b=X(m.path[m.path.length-1]),dir=b>a?1:-1;
+   m.path.slice(1,-1).forEach(h=>s+=`<circle cx="${X(h)}" cy="${y}" r="4" fill="${kc(m.kind)}"/>`);
+   s+=`<line id="ln${ri}" x1="${a}" y1="${y}" x2="${b-dir*4}" y2="${y}" stroke="${kc(m.kind)}" stroke-width="3" stroke-linecap="round" marker-end="url(#ah-${m.kind})"/><text id="lb${ri}" class="lbl" x="${(a+b)/2}" y="${y-10}" text-anchor="middle">${esc(m.label)}</text>`}
+  else{const x=X(r.note[0]),w=Math.min(300,r.note[1].length*7.6+28),nx=Math.min(Math.max(x-w/2,60),W-w-6);s+=`<rect class="note" x="${nx}" y="${y-18}" width="${w}" height="30" rx="8"/><text class="ntext" x="${nx+w/2}" y="${y+2}" text-anchor="middle">${esc(r.note[1])}</text>`}
+  s+='</g>'});
+ s+=`<g id="pkt" class="pkt" style="display:none" filter="url(#glow)"><rect x="-32" y="-13" width="64" height="26" rx="13"/><text>·</text></g></svg>`;
+ $('#dia').innerHTML=s;
+ $$('#dia .row').forEach(g=>g.addEventListener('click',()=>{const r=rows[+g.dataset.ri];if(r.k){sel=+g.dataset.ri;paintSel();inspect()}}));
+ $('#steps').innerHTML=st.steps.map((x,i)=>`<li><button data-i="${i}">${i+1}. ${esc(x.t)}</button></li>`).join('');
+ $$('#steps button').forEach(b=>b.onclick=()=>{stop();goTo(+b.dataset.i,true)});
+}
+function paintRows(curShown){
+ $$('#dia .row').forEach(g=>{const si=+g.dataset.si;g.classList.toggle('fut',si>step||(si===step&&!curShown&&rows[+g.dataset.ri].k));g.classList.toggle('past',si<step);g.classList.toggle('cur',si===step)});
+ const inv=new Set();rows.filter(r=>r.si===step).forEach(r=>{if(r.k)M[r.k].path.forEach(p=>inv.add(p));else inv.add(r.note[0])});
+ P.forEach((_,i)=>{$('#pc'+i).classList.toggle('on',inv.has(i));$('#ha'+i).classList.toggle('on',inv.has(i))});
+ $$('#steps button').forEach((b,i)=>{b.classList.toggle('past',i<step);i===step?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});
+ $('#back').disabled=step===0;$('#next').disabled=step===S[sc].steps.length-1;
+}
+function paintSel(){$$('#dia .row').forEach(g=>g.classList.toggle('sel',+g.dataset.ri===sel));$$('#capb tr').forEach(r=>r.classList.toggle('sel',+r.dataset.ri===sel))}
+function paintCap(){
+ const list=rows.map((r,ri)=>({r,ri})).filter(o=>o.r.k&&shown.has(o.ri));
+ $('#capb').innerHTML=list.length?list.map((o,i)=>{const m=M[o.r.k];return `<tr data-ri="${o.ri}" style="--c:${kc(m.kind)}" class="${o.ri===sel?'sel':''}"><td>${i+1}</td><td>${m.t.toFixed(6)}</td><td>${P[m.path[0]].ip}</td><td>${P[m.path[m.path.length-1]].ip}</td><td>${m.col}</td><td class="r">${flen(m)}</td><td>${esc(m.info)}</td></tr>`}).join(''):'<tr style="--c:transparent"><td colspan="7" style="color:var(--muted);font-family:Red Hat Text,sans-serif">Nothing captured yet. Press Next or Play.</td></tr>';
+ $$('#capb tr[data-ri]').forEach(tr=>tr.onclick=()=>{sel=+tr.dataset.ri;paintSel();inspect()});
+ const ms=list.length?M[list[list.length-1].r.k].t-M[list[0].r.k].t:0;
+ $('#stT').textContent=Math.round(ms*1000);$('#stP').textContent=list.length;$('#stB').textContent=list.reduce((a,o)=>a+flen(M[o.r.k]),0).toLocaleString();
+}
+function lesson(swap){
+ const st=S[sc].steps[step],el=$('#lesson');
+ const fill=()=>{el.innerHTML=`<div class="count">Step ${step+1} of ${S[sc].steps.length}</div><h3>${esc(st.t)}</h3><span class="chip">${esc(st.chip)}</span><p>${st.s}</p>${lvl?`<p class="more">${st.d}</p>`:''}<div class="life"><b>In real life</b><span>${st.life}</span></div>${st.card||''}`};
+ if(swap&&!reduce){el.classList.add('swap');setTimeout(()=>{fill();el.classList.remove('swap')},140)}else fill();
+}
+const MAC_L='3c:22:fb:1a:2b:3c',MAC_R='00:1a:2b:aa:bb:01';
+function inspect(){
+ const r=rows[sel],b=$('#ibody');
+ if(sel==null||!r||!r.k){$('#iname').textContent='Packet inspector';b.innerHTML='<p class="empty">Nothing is sent on the network in this step. Press <b>Next</b> or <b>Play</b> to send the next packet, or click any arrow or capture row.</p>';return}
+ const m=M[r.k];$('#iname').innerHTML=`<span class="dot" style="background:${kc(m.kind)}"></span>${esc(m.label)}`;
+ if(tab==='f')b.innerHTML=`<p class="chip" style="margin:0 0 8px">${esc(m.proto)}</p><table class="fields">${m.fields.map(f=>`<tr><td>${esc(f[0])}</td><td><span class="v">${esc(f[1])}</span><span class="m">${esc(f[2])}</span></td></tr>`).join('')}</table>`;
+ else if(tab==='l'){const out=m.path[0]===0,udp=m.l4==='udp',src=P[m.path[0]].ip,dst=P[m.path[m.path.length-1]].ip,ttl=out?64:(m.path[0]===2?117:57),len=flen(m);
+  const tcpx=m.ctl?m.info.replace(/^\d+ → \d+ /,''):'';
+  b.innerHTML=`<p class="hint" style="margin-bottom:8px">One message = envelopes inside envelopes. This is how Wireshark shows it, outermost first.</p><ul class="tree">
+  <li style="--c:var(--look)"><b>Physical · Frame on the wire</b><span class="mono">${len} bytes (${len*8} bits)</span></li>
+  <li style="--c:var(--look)"><b>Data link · Wi-Fi / Ethernet</b><span class="mono">Src: ${out?MAC_L:MAC_R}  Dst: ${out?MAC_R:MAC_L}</span><small>MAC addresses: valid for this one hop only (${out?'laptop → router':'router → laptop'})</small></li>
+  <li style="--c:var(--res)"><b>Internet · IPv4</b><span class="mono">Src: ${src}  Dst: ${dst}  TTL: ${ttl}  Proto: ${udp?'UDP (17)':'TCP (6)'}</span><small>${out?'TTL starts at 64; each router subtracts 1':'Arrived with a lower TTL: every router on the way subtracted 1'}</small></li>
+  <li style="--c:var(--setup)"><b>Transport · ${udp?'UDP':'TCP'}</b><span class="mono">Src port: ${m.sp}  Dst port: ${m.dp}${tcpx?'  '+esc(tcpx):''}</span><small>${udp?'8-byte header: no connection, no resending':'20-byte header: numbered, acknowledged, reliable'}</small></li>
+  <li style="--c:var(--sec)"><b>Application · ${m.ctl?'(none)':m.col==='TLSv1.3'?'TLS record':m.col}</b><span class="mono">${m.ctl?'No application data: this is TCP control only':esc(m.info)}</span></li></ul>`}
+ else{const by=m.text?enc(m.text):m.bytes();let t='';
+  if(m.ctl)t='<p class="hint" style="margin-bottom:6px">These 20 bytes are the TCP header itself. There is no application data.</p>';
+  if(m.text){let x=esc(m.text.replace(/\r\n/g,'\n'));if(m.danger)x=x.replace('password=sunflower22','password=<span class="pw">sunflower22</span>');t=`<p class="hint" style="margin-bottom:6px">As text (what a listener reads):</p><pre class="raw">${x}</pre>`}
+  else if(m.kind==='sec'||r.k==='enc')t='<p class="hint" style="margin-bottom:6px">After the first few bytes this looks random on purpose: that is encryption.</p>';
+  b.innerHTML=t+`<p class="hint" style="margin-bottom:6px">${by.length} bytes (offset · hex · characters):</p><pre class="raw">${hexdump(by)}</pre>`}
+}
+const eio=p=>p<.5?4*p*p*p:1-(-2*p+2)**3/2;
+function tween(d,fn,id){return new Promise(res=>{const t0=performance.now();const f=t=>{if(id!==run)return res(false);const p=Math.min(1,(t-t0)/d);fn(eio(p));p<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)})}
+function restoreAll(){const k=$('#pkt');if(k)k.style.display='none';rows.forEach((r,ri)=>{if(r.k){const m=M[r.k],a=X(m.path[0]),b=X(m.path[m.path.length-1]);$('#ln'+ri).setAttribute('x2',b-(b>a?4:-4));$('#lb'+ri).classList.remove('hide')}})}
+async function goTo(i,animate){
+ const id=++run;step=i;restoreAll();
+ const mine=rows.map((r,ri)=>({r,ri})).filter(o=>o.r.si===step&&o.r.k);
+ const anim=animate&&!reduce&&mine.length;
+ shown=new Set(rows.map((r,ri)=>r.k&&(r.si<step||(r.si===step&&!anim))?ri:-1).filter(x=>x>=0));
+ paintRows(!anim);lesson(true);browserState(animate,id);
+ if(!anim){sel=mine.length?mine[mine.length-1].ri:sel&&shown.has(sel)?sel:null;paintCap();paintSel();inspect();if(step===S[sc].steps.length-1)done('watch');return}
+ sel=null;paintCap();paintSel();inspect();
+ const pkt=$('#pkt');
+ for(const o of mine){
+  if(id!==run)return;
+  const m=M[o.r.k],y=Y0+o.ri*RH,ln=$('#ln'+o.ri),lb=$('#lb'+o.ri),g=$(`#dia .row[data-ri="${o.ri}"]`);
+  const a=X(m.path[0]),end=+ln.getAttribute('x2');
+  ln.setAttribute('x2',a);lb.classList.add('hide');g.classList.remove('fut');
+  pkt.querySelector('rect').setAttribute('fill',kc(m.kind));pkt.querySelector('text').textContent=m.tag;
+  pkt.style.display='';pkt.setAttribute('transform',`translate(${a},${y})`);
+  for(let h=0;h<m.path.length-1;h++){
+   const x1=X(m.path[h]),x2=h===m.path.length-2?end:X(m.path[h+1]);
+   const ok=await tween(Math.abs(x2-x1)*3.4/spd,p=>{const x=x1+(x2-x1)*p;pkt.setAttribute('transform',`translate(${x},${y})`);ln.setAttribute('x2',x)},id);
+   if(!ok)return;if(h<m.path.length-2)await sleep(110/spd);
+  }
+  pkt.style.display='none';lb.classList.remove('hide');sel=o.ri;shown.add(o.ri);paintCap();paintSel();inspect();
+  await sleep(260/spd);
+ }
+ if(id===run&&step===S[sc].steps.length-1)done('watch');
+}
+function stop(){if(playing){playing=false;$('#play').textContent='▶ Play';goTo(step,false)}}
+async function play(){
+ if(playing){stop();return}
+ playing=true;$('#play').textContent='❚❚ Pause';
+ if(step===S[sc].steps.length-1)step=0;
+ while(playing){await goTo(step,true);if(!playing)break;if(step===S[sc].steps.length-1)break;await sleep(1900/spd);if(!playing)break;step++}
+ playing=false;$('#play').textContent='▶ Play';
+}
+const segPick=(sel,fn)=>$$(sel+' button').forEach(b=>b.addEventListener('click',()=>{$$(sel+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b)}));
+$('#scTabs').innerHTML=S.map((x,i)=>`<button aria-pressed="${i===0}" data-i="${i}">${x.name}</button>`).join('');
+segPick('#scTabs',b=>{playing=false;$('#play').textContent='▶ Play';sc=+b.dataset.i;sel=null;draw();goTo(0,true)});
+segPick('#lvl',b=>{lvl=+b.dataset.l;lesson(false)});
+segPick('#spd',b=>{spd=+b.dataset.s});
+segPick('#itab',b=>{tab=b.dataset.t;inspect()});
+$('#play').onclick=play;
+$('#next').onclick=()=>{stop();if(step<S[sc].steps.length-1)goTo(step+1,true)};
+$('#back').onclick=()=>{stop();if(step>0)goTo(step-1,false)};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;const r=$('#watch').getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;
+ if(e.key==='ArrowRight'){e.preventDefault();$('#next').click()}else if(e.key==='ArrowLeft'){e.preventDefault();$('#back').click()}else if(e.key===' '&&e.target===document.body){e.preventDefault();play()}});
+draw();goTo(0,false);
+
+/* ---------- why layers ---------- */
+$('#whyList').innerHTML=[
+ ['Standards','sec','A Samsung phone, a Cisco router and a Linux server have never met, yet they work together because each follows the same rules at each layer.'],
+ ['Modularity','setup','Switch from Wi-Fi to 5G and your browser, HTTP and TCP work exactly the same. Only the bottom layer changed. Nobody rewrote the web for 5G.'],
+ ['Troubleshooting','bad','Engineers say "it\u2019s a Layer 1 problem" (an unplugged cable) or "Layer 7" (a website bug) and instantly know where to look.'],
+ ['Interoperability','res','New technology plugs into one layer: Wi-Fi 7 replaced only the bottom layers; HTTP/3 changed only the top ones.'],
+ ['A shared language','look','Textbooks, exams and certifications such as CompTIA Network+ and Cisco CCNA all describe networks with the same layer numbers.']
+].map(w=>`<div class="wc" style="--c:var(--${w[1]})"><b>${w[0]}</b><p>${w[2]}</p></div>`).join('');
+
+/* ---------- OSI & TCP/IP ---------- */
+const G={app:['Application','sec'],tr:['Transport','setup'],in:['Internet','res'],ac:['Network access','look']};
+const gc=g=>`var(--${G[g][1]})`;
+const OSI=[
+ {n:7,name:'Application',g:'app',job:'Gives programs like your browser a way to use the network. It identifies who to talk to and which service is needed.',pro:['HTTP','HTTPS','DNS','SMTP','FTP','DHCP'],pdu:'Data (message)',dev:'Laptop, phone, web server',ex:'Your browser builds the request GET /index.html.',life:'You, writing the letter.'},
+ {n:6,name:'Presentation',g:'app',job:'Translates, compresses and encrypts data so both sides understand it (character encoding, image formats, encryption).',pro:['TLS (encryption)','JPEG, PNG','UTF-8, ASCII'],pdu:'Data',dev:'Software, not a separate box',ex:'A photo is compressed as JPEG; a password is encrypted.',life:'The translator who also seals the letter in a secret code.'},
+ {n:5,name:'Session',g:'app',job:'Opens, manages and closes conversations (sessions) between two programs, with checkpoints to resume if interrupted.',pro:['RPC','NetBIOS','SMB sessions'],pdu:'Data',dev:'Software, not a separate box',ex:'A video call: start the call, talk, hang up. A login that stays open until you log out.',life:'Keeping the phone line open until the conversation ends.'},
+ {n:4,name:'Transport',g:'tr',job:'Delivers data between programs using port numbers. Splits data into segments, controls flow and recovers from errors (TCP), or just sends fast (UDP).',pro:['TCP','UDP'],pdu:'Segment (TCP) / datagram (UDP)',dev:'Firewall, layer-4 load balancer',ex:'TCP numbers the pieces of a web page so they arrive complete and in order.',life:'A courier who numbers the parcels and gets a signature for each.'},
+ {n:3,name:'Network',g:'in',job:'Gives every device a logical IP address and chooses the route across many networks. Reports errors with ICMP.',pro:['IP (IPv4, IPv6)','ICMP (ping)'],pdu:'Packet',dev:'Router',ex:'A router reads 203.0.113.10 and forwards the packet toward the server.',life:'The postal system routing by city and street address.'},
+ {n:2,name:'Data link',g:'ac',job:'Moves frames between neighbouring devices on the same local network using MAC addresses. Detects damaged frames with a checksum (FCS).',pro:['Ethernet','Wi-Fi (802.11)','ARP','VLAN (802.1Q)'],pdu:'Frame',dev:'Switch, access point, network card (NIC)',ex:'A switch sends a frame only out of the port where the right computer is.',life:'The local van that carries mail between two depots.'},
+ {n:1,name:'Physical',g:'ac',job:'Sends raw bits as electrical pulses, light or radio waves. Defines cables, connectors, voltages and timing.',pro:['Copper cable','Fibre optic','Radio (Wi-Fi, 5G)'],pdu:'Bits',dev:'Cable, hub, repeater, modem',ex:'Pulses of light in a fibre-optic cable under the sea.',life:'The road itself.'}
+];
+const TIP=[
+ {g:'app',r:'1 / span 3',name:'Application',osi:'OSI layers 7, 6, 5',job:'Everything the user\u2019s programs do: the message, its format, encryption and the conversation.',pro:['HTTP','HTTPS','DNS','SMTP','SSH'],pdu:'Data (message)',ex:'The browser sends an HTTPS request and asks DNS for an address.'},
+ {g:'tr',r:'4',name:'Transport',osi:'OSI layer 4',job:'Gets data from one program to another: reliably (TCP) or quickly (UDP).',pro:['TCP','UDP'],pdu:'Segment / datagram',ex:'A file download uses TCP; a live voice call usually uses UDP.'},
+ {g:'in',r:'5',name:'Internet',osi:'OSI layer 3',job:'IP addressing and routing: the glue that joins all the world\u2019s networks.',pro:['IP','ICMP'],pdu:'Packet',ex:'Routers between you and the server forward your packet step by step.'},
+ {g:'ac',r:'6 / span 2',name:'Network access',osi:'OSI layers 2 and 1',job:'Everything needed to move data on the local link: frames, MAC addresses and signals.',pro:['Ethernet','Wi-Fi','ARP'],pdu:'Frame / bits',ex:'Wi-Fi frames travel between your laptop and the home router.'}
+];
+const APPS={'Web browsing':['HTTP / HTTPS','TCP (or QUIC/UDP)','IP','Wi-Fi / Ethernet'],'Email':['SMTP send · IMAP read','TCP','IP','Wi-Fi / Ethernet'],'Video call':['WebRTC / RTP','UDP','IP','Wi-Fi / 5G'],'Online game':['Game protocol','UDP (TCP for login)','IP','Wi-Fi / Ethernet'],'File transfer':['FTP / SFTP','TCP','IP','Ethernet'],'Streaming video':['HTTP (DASH / HLS)','TCP or QUIC','IP','Wi-Fi / fibre']};
+let app='Web browsing';
+$('#apps').innerHTML=Object.keys(APPS).map(a=>`<button aria-pressed="${a===app}">${a}</button>`).join('');
+function drawMap(){$('#map').innerHTML=OSI.map((l,i)=>`<button class="cell" style="--c:${gc(l.g)};grid-column:1;grid-row:${i+1}" data-o="${i}" data-g="${l.g}"><span class="n">${l.n}</span><span>${l.name}<small>${l.pdu.split(' (')[0].split(' /')[0]}</small></span></button>`).join('')+
+ TIP.map((l,i)=>`<button class="cell" style="--c:${gc(l.g)};grid-column:2;grid-row:${l.r}" data-t="${i}" data-g="${l.g}"><span class="n">${4-i}</span><span>${l.name}<small>${l.osi}</small><em>${APPS[app][i]}</em></span></button>`).join('');
+ $$('#map .cell').forEach(b=>b.onclick=()=>pickMap(b))}
+let mapClicks=new Set(),mapSel='0';
+function pickMap(b){const g=b.dataset.g;mapSel=b.dataset.o!=null?b.dataset.o:'t'+b.dataset.t;$$('#map .cell').forEach(c=>{c.classList.toggle('grp',c.dataset.g===g);c.classList.toggle('on',c===b)});
+ const o=b.dataset.o!=null?OSI[+b.dataset.o]:null,t=o?TIP.find(x=>x.g===o.g):TIP[+b.dataset.t],x=o||t;
+ $('#mapx').innerHTML=`<div class="k">${o?'OSI layer '+o.n+' · part of TCP/IP '+G[x.g][0]:'TCP/IP layer · covers '+t.osi}</div><h3 style="margin-bottom:8px">${x.name}</h3><p>${x.job}</p><dl class="facts"><dt>Protocols</dt><dd>${x.pro.map(p=>`<span class="pill">${p}</span>`).join('')}</dd><dt>Data unit (PDU)</dt><dd><b>${x.pdu}</b></dd>${o?`<dt>Devices</dt><dd>${o.dev}</dd>`:''}<dt>Example</dt><dd>${x.ex}</dd></dl>${o?`<div class="life"><b>In real life</b><span>${o.life}</span></div>`:''}`;
+ mapClicks.add(mapSel);if(mapClicks.size>=5)done('models')}
+segPick('#apps',b=>{app=b.textContent;drawMap();const c=$(`#map .cell[data-${mapSel[0]==='t'?'t':'o'}="${mapSel.replace('t','')}"]`);if(c)pickMap(c)});
+drawMap();pickMap($('#map .cell[data-o="0"]'));mapClicks.clear();
+$('#diffs').innerHTML=[['Layers','7','4 (some books use 5)'],['Created by','ISO, published 1984','US DARPA; ARPANET switched to it on 1 January 1983'],['Type','A reference model: describes what each layer should do','A working protocol suite: describes what the internet actually does'],['Top layers','Application, Presentation and Session are separate','All three merged into one Application layer'],['Bottom layers','Data link and Physical are separate','Merged into Network access'],['Used for','Teaching, design, troubleshooting vocabulary','Every internet device in the world']].map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+/* ---------- encapsulation journey ---------- */
+const JL=[['Application','app','Data'],['Transport','tr','Segment'],['Network','in','Packet'],['Data link','ac','Frame'],['Physical','ac','Bits']];
+const BL={
+ eth:{n:'Frame header',b:14,c:'look',f:'Dst MAC 00:1a:2b:aa:bb:01 (router) · Src MAC 3c:22:fb:1a:2b:3c (laptop) · Type 0x0800 (IPv4 inside)'},
+ ip:{n:'IP header',b:20,c:'res',f:'Version 4 · Src 192.168.1.10 · Dst 203.0.113.10 · TTL 64 (each router subtracts 1; at 0 the packet is dropped so it can\u2019t loop forever) · Protocol 6 = TCP'},
+ tcp:{n:'TCP header',b:20,c:'setup',f:'Src port 52344 · Dst port 80 · Seq 1001 · Ack 5001 · Flags PSH, ACK · Window 64240'},
+ data:{n:'HTTP data',b:137,c:'sec',f:'GET /index.html HTTP/1.1 · Host: www.example.com · … (137 bytes of plain text)'},
+ fcs:{n:'FCS',b:4,c:'look',f:'Frame Check Sequence: a CRC-32 checksum. The receiver recalculates it; if it doesn\u2019t match, the frame is damaged and thrown away.'}
+};
+const FULL=['eth','ip','tcp','data','fcs'];
+const J=[
+ ['L',0,['data'],'The browser (Application layer) creates the data: <b>GET /index.html HTTP/1.1</b> and its headers, 137 bytes. No network headers yet.'],
+ ['L',1,['tcp','data'],'Transport adds a 20-byte <b>TCP header</b>: source port 52344, destination port 80 and a sequence number. Data + TCP header = a <b>segment</b>.'],
+ ['L',2,['ip','tcp','data'],'Network adds a 20-byte <b>IP header</b>: source 192.168.1.10, destination 203.0.113.10 and TTL 64. Segment + IP header = a <b>packet</b>.'],
+ ['L',3,FULL,'Data link adds a 14-byte <b>header</b> with MAC addresses for this one hop, and a 4-byte <b>trailer</b> (FCS) for error checking. Packet + header + trailer = a <b>frame</b>.'],
+ ['L',4,FULL,'Physical turns the 195-byte frame into <b>1,560 bits</b>, sent as radio waves (Wi-Fi), electrical pulses (copper) or light (fibre).'],
+ ['W',-1,FULL,'The bits cross the network. On the way, switches and routers open some envelopes and re-wrap them (see Part 4).'],
+ ['R',4,FULL,'The server\u2019s network card receives the signal and turns it back into bits, then into a frame.'],
+ ['R',3,['ip','tcp','data'],'Data link recalculates the FCS. It matches, so the frame is undamaged. The MAC header and trailer are removed: a <b>packet</b> again.'],
+ ['R',2,['tcp','data'],'Network checks the destination IP: "That\u2019s me!" The IP header is removed: a <b>segment</b> again.'],
+ ['R',1,['data'],'Transport checks the port (80 → the web server program), puts segments in order and removes the TCP header.'],
+ ['R',0,['data'],'The web server program reads <b>GET /index.html</b>. Encapsulation down, decapsulation up: complete! The response now makes the same trip in reverse.']
+];
+let js=0,jPrev=[],jPlaying=false,jRun=0,jSel=null;
+const stackHTML=(side)=>`<h4>${ico(side==='L'?'lap':'srv',32)}${side==='L'?'Sender · your laptop':'Receiver · web server'}</h4>`+JL.map((l,i)=>`<div class="jr" id="j${side}${i}" style="--c:${gc(l[1])}">${l[0]}<span>${l[2]}</span></div>`).join('')+`<p class="hint" style="margin-top:4px">${side==='L'?'Data travels down ↓':'Data travels up ↑'}</p>`;
+$('#stL').innerHTML=stackHTML('L');$('#stR').innerHTML=stackHTML('R');
+$('#bits').textContent=Array.from(enc('GET /index.html HTTP/1.1 Host: www.example.com ').slice(0,40),b=>b.toString(2).padStart(8,'0')).join(' ').repeat(2);
+function paintJ(){
+ const [side,li,blocks,text]=J[js];
+ $$('.jr').forEach(r=>r.classList.remove('on'));if(li>=0)$(`#j${side}${li}`).classList.add('on');
+ $('#jpdu').textContent=side==='W'||li===4?'Bits':JL[li][2]==='Bits'?'Bits':(blocks.length===1?'Data':blocks.length===2?'Segment':blocks.length===3?'Packet':'Frame');
+ $('#jstep').textContent=`Step ${js+1} of ${J.length} · ${side==='W'?'on the wire':(side==='L'?'sender ':'receiver ')+(li>=0?JL[li][0]:'')}`;
+ $('#jblocks').innerHTML=blocks.map(k=>{const b=BL[k];return `<button class="blk" aria-pressed="${jSel===k}" data-k="${k}" style="--c:var(--${b.c});flex:${k==='data'?3:k==='fcs'?.5:1} 1 0;${jPrev.includes(k)?'animation:none':''}">${b.n}<small>${b.b} B</small></button>`}).join('');
+ $$('#jblocks .blk').forEach(b=>b.onclick=()=>{jSel=b.dataset.k;$$('#jblocks .blk').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#jfield').innerHTML=`<b style="color:var(--ink)">${BL[jSel].n}:</b> ${BL[jSel].f}`});
+ if(!blocks.includes(jSel)){jSel=null;$('#jfield').textContent='Click a block to see what is inside it.'}
+ $('#jtext').innerHTML=text;jPrev=blocks;
+ $('#wire').classList.toggle('live',js>=4&&js<=6);
+ $('#jback').disabled=js===0;$('#jnext').disabled=js===J.length-1;if(js===J.length-1)done('journey');
+}
+function jStop(){jPlaying=false;jRun++;$('#jplay').textContent='▶ Play'}
+$('#jnext').onclick=()=>{jStop();if(js<J.length-1){js++;paintJ()}};
+$('#jback').onclick=()=>{jStop();if(js>0){js--;jPrev=[];paintJ()}};
+$('#jreset').onclick=()=>{jStop();js=0;jPrev=[];paintJ()};
+$('#jplay').onclick=async()=>{if(jPlaying){jStop();return}jPlaying=true;const id=++jRun;$('#jplay').textContent='❚❚ Pause';if(js===J.length-1){js=0;jPrev=[]}paintJ();while(jPlaying&&id===jRun&&js<J.length-1){await sleep(2300);if(!jPlaying||id!==jRun)break;js++;paintJ()}if(id===jRun)jStop()};
+paintJ();
+
+/* ---------- devices path ---------- */
+const DP=[
+ {ic:'lap',n:'Your laptop',L:7,pdu:'Frame',see:'All 7 layers',act:'Builds the HTTP request and wraps it in TCP, IP and Wi-Fi headers (encapsulation), then sends it by radio.'},
+ {ic:'ap',n:'Access point',L:2,pdu:'Frame',see:'Layers 1–2',act:'Receives the Wi-Fi frame by radio and passes it onto the wired network. It works like a wireless switch.'},
+ {ic:'sw',n:'Switch',L:2,pdu:'Frame',see:'Layers 1–2',act:'Reads the destination MAC 00:1a:2b:aa:bb:01, looks it up in its MAC address table and sends the frame out of port 4 only, not to every port.'},
+ {ic:'rt',n:'Router',L:3,pdu:'Packet',see:'Layers 1–3',act:'Removes the frame, reads the destination IP 203.0.113.10, checks its routing table ("not local → send to the internet provider"), lowers TTL 64 → 63, does NAT, then builds a brand-new frame for the next link.'},
+ {ic:'mo',n:'Modem / ONT',L:1,pdu:'Bits',see:'Layer 1',act:'Converts the bits into the signal type your provider\u2019s line uses: light pulses on fibre, or electrical signals on cable or DSL.'},
+ {ic:'fw',n:'Firewall',L:4,pdu:'Segment',see:'Layers 1–4 (some up to 7)',act:'Checks its rule list: TCP to port 80 on the web server → allowed ✓. Traffic to any other port is blocked. Next-generation firewalls can also inspect layer-7 content.'},
+ {ic:'srv',n:'Web server',L:7,pdu:'Data',see:'All 7 layers',act:'Removes every header (decapsulation) and reads GET /index.html. It then sends the response back along the same kind of path.'}
+];
+const lc=n=>n>=5?'app':n===4?'tr':n===3?'in':'ac';
+const depth=(L,off)=>`<span class="depth${off?' off':''}" aria-hidden="true">${[7,6,5,4,3,2,1].map(n=>`<i class="${n<=L?'f':''}" style="--c:${gc(lc(n))};transition-delay:${(7-n)*45}ms"></i>`).join('')}</span>`;
+$('#path').innerHTML=DP.map((d,i)=>`<button class="node" data-i="${i}" aria-label="${d.n}, reads up to layer ${d.L}"><span class="ic">${ico(d.ic)}</span><b>${d.n}</b>${depth(d.L,true)}</button>`+(i<DP.length-1?`<span class="lnk${i===4?' cloud':''}">${i===4?'<span>the internet<br>~10–15 more routers</span>':''}</span>`:'')).join('')+'<span class="pk" id="pk">Frame</span>';
+let di=0,dPlaying=false,dRun=0,devSeen=new Set();
+function placePk(){const n=$$('#path .node')[di],pk=$('#pk');pk.style.transform=`translateX(${n.offsetLeft+n.offsetWidth/2-pk.offsetWidth/2}px)`}
+function paintDev(){
+ const d=DP[di];$$('#path .node').forEach((n,i)=>{n.classList.toggle('act',i===di);n.querySelector('.depth').classList.toggle('off',i!==di)});
+ $('#pk').textContent=d.pdu;placePk();
+ $('#devstat').innerHTML=`<div><span>Device</span><b>${d.n}</b></div><div><span>Opens up to</span><b>Layer ${d.L} · ${OSI[7-d.L].name}</b></div><div><span>Reads</span><b>${d.see}</b></div><div><span>Handles it as a</span><b>${d.pdu}</b></div><div class="devdo"><span>What it does</span><b>${d.act}</b></div>`;
+ $('#dback').disabled=di===0;$('#dnext').disabled=di===DP.length-1;devSeen.add(di);if(devSeen.size>=5)done('devices');
+}
+function dStop(){dPlaying=false;dRun++;$('#dplay').textContent='▶ Send a packet'}
+$$('#path .node').forEach(n=>n.onclick=()=>{dStop();di=+n.dataset.i;paintDev()});
+$('#dnext').onclick=()=>{dStop();if(di<DP.length-1){di++;paintDev()}};
+$('#dback').onclick=()=>{dStop();if(di>0){di--;paintDev()}};
+$('#dplay').onclick=async()=>{if(dPlaying){dStop();return}dPlaying=true;const id=++dRun;$('#dplay').textContent='❚❚ Pause';di=0;paintDev();while(dPlaying&&id===dRun&&di<DP.length-1){await sleep(2600);if(!dPlaying||id!==dRun)break;di++;paintDev()}if(id===dRun)dStop()};
+new ResizeObserver(()=>placePk()).observe($('#path'));
+paintDev();devSeen.clear();
+$('#extras').innerHTML=[['hub','Hub',1,'Repeats every signal out of every port, so every device hears everything. Slow and insecure; replaced by switches.'],['rep','Repeater',1,'Regenerates a weak signal so it can travel further along a cable or radio link.'],['sw','Network card (NIC)',2,'The chip in every device that sends and receives frames. Its MAC address is burned in at the factory.']].map(x=>`<div class="xd">${depth(x[2])}<span>${ico(x[0],44)}</span><div><b>${x[1]}</b><span class="hint">Layer ${x[2]} · ${OSI[7-x[2]].name}</span><p style="margin:4px 0 0;font-size:15px">${x[3]}</p></div></div>`).join('');
+
+/* ---------- devtools ---------- */
+const DTG=[['Request URL','http://www.example.com/index.html','The full address the browser asked for: scheme + host + path.'],['Request Method','GET','The verb. GET = read; POST = send data.'],['Status Code','<span class="ok200">200 OK</span>','Success. The green dot is how DevTools marks a 2xx status.'],['Remote Address','203.0.113.10:80','The server\u2019s IP address and port: the result of the DNS lookup, and port 80 for HTTP.'],['Referrer Policy','strict-origin-when-cross-origin','Controls how much of the previous page\u2019s address is shared with other sites (privacy).']];
+const DTS=[['Cache-Control','max-age=3600','The browser may reuse its copy for 3600 s (1 hour) without asking again. This saves time and data.'],['Content-Length','1256','The body is 1256 bytes, so the browser knows exactly when it has received all of it.'],['Content-Type','text/html; charset=UTF-8','The body is HTML, written in the UTF-8 character set (which supports every language, including Arabic and emoji).'],['Date','Sun, 29 Nov 2026 05:00:00 GMT','When the server produced the response, always in GMT.'],['Server','nginx','The web-server software. Many sites hide or change this for security.'],['Set-Cookie','lang=en; Path=/; HttpOnly','Asks the browser to store a cookie and send it back on every future request: how a stateless protocol "remembers" you. HttpOnly stops JavaScript from reading it.']];
+const DTQ=[['Accept','text/html,application/xhtml+xml','The file types the browser can handle, in order of preference.'],['Accept-Encoding','gzip, br','"I can unzip compressed responses." Compression makes pages much smaller and faster (an OSI Presentation-layer idea).'],['Connection','keep-alive','Keep the TCP connection open for more requests.'],['Cookie','lang=en','The cookie the site set earlier, sent back automatically.'],['Host','www.example.com','Which website you want. Required in HTTP/1.1 because one server can host many sites.'],['User-Agent','Mozilla/5.0 (Windows NT 10.0; Win64; x64)','Identifies the browser and operating system.']];
+const WF=[['Queueing',0.4,'look','The browser waited briefly before starting (other requests had priority).'],['DNS lookup',24,'look','Step 2 in the simulator: finding the IP address. Zero next time, because the answer is cached.'],['Initial connection',36,'setup','Step 3: the TCP three-way handshake (one round trip). HTTPS adds the TLS handshake here too.'],['Request sent',0.2,'req','Step 4: sending the GET. Tiny, because a request is only a few hundred bytes.'],['Waiting for server (TTFB)',39,'res','Time to first byte: network travel plus the server preparing the page. A slow server shows a long bar here.'],['Content download',1.1,'res','Receiving the rest of the body. Big images or videos make this bar long.']];
+let dtTab='h',dtClicks=new Set();
+$('#dtTabs').innerHTML=[['h','Headers'],['r','Response'],['t','Timing']].map(([k,v])=>`<button aria-pressed="${k==='h'}" data-k="${k}">${v}</button>`).join('');
+$$('#dtTabs button').forEach(b=>b.onclick=()=>{dtTab=b.dataset.k;$$('#dtTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));paintDT()});
+function hlines(arr,p){return arr.map((l,i)=>`<button class="hl" aria-pressed="false" data-k="${p}${i}"><span class="hk">${l[0]}</span><span class="hv">${l[1]}</span></button>`).join('')}
+function paintDT(){
+ const b=$('#dtb');
+ if(dtTab==='h')b.innerHTML=`<div class="dt-sec">▾ General</div>${hlines(DTG,'g')}<div class="dt-sec">▾ Response Headers</div>${hlines(DTS,'s')}<div class="dt-sec">▾ Request Headers</div>${hlines(DTQ,'q')}`;
+ else if(dtTab==='r')b.innerHTML=`<pre class="raw" style="margin:8px 14px;white-space:pre-wrap">${esc('<!DOCTYPE html>\n<html>\n  <head>\n    <link rel="stylesheet" href="/style.css">\n    <title>Example</title>\n  </head>\n  <body>\n    <h1>Hello!</h1>\n  </body>\n</html>')}</pre><p class="hint" style="padding:0 14px 8px">This is the <b>body</b> of the response: the HTML the browser turns into a page. Notice the &lt;link&gt; that makes it request /style.css next.</p>`;
+ else{const max=Math.max(...WF.map(w=>w[1]));let acc=0;b.innerHTML=WF.map((w,i)=>{const l=acc/101*100;acc+=w[1];return `<button class="hl wf" data-k="w${i}" aria-pressed="false" style="grid-template-columns:minmax(0,190px) minmax(0,1fr) 70px"><span>${w[0]}</span><span style="position:relative;height:14px"><span class="bar" style="--c:var(--${w[2]});position:absolute;left:${l}%;width:${Math.max(1,w[1]/101*100)}%;height:14px"></span></span><span class="ms">${w[1]} ms</span></button>`}).join('')+`<p class="hint" style="padding:8px 14px">Total ≈ 101 ms for the HTML. Click a bar.</p>`}
+ $$('#dtb button.hl').forEach(x=>x.onclick=()=>{$$('#dtb button.hl').forEach(y=>y.setAttribute('aria-pressed',y===x));const k=x.dataset.k,i=+k.slice(1),src={g:DTG,s:DTS,q:DTQ,w:WF}[k[0]],l=src[i];
+  $('#dtx').innerHTML=`<div class="k">${{g:'General',s:'Response header',q:'Request header',w:'Timing'}[k[0]]}</div><h3 style="margin-bottom:8px;font-family:Red Hat Mono,monospace;font-size:19px;overflow-wrap:anywhere">${l[0]}</h3><p>${k[0]==='w'?l[3]:l[2]}</p>`;dtClicks.add(k);if(dtClicks.size>=5)done('message')});
+}
+$('#dtx').innerHTML='<div class="k">How to read this panel</div><p><b>General</b> sums up the request. <b>Response headers</b> come from the server; <b>request headers</b> come from your browser. Every header is a <code>Name: value</code> pair. Click any line, or open the <b>Timing</b> tab to see the simulator\u2019s steps as real bars.</p>';
+paintDT();
+
+/* ---------- status codes ---------- */
+const CODES={
+ '1xx':['Information','Wait, more is coming','setup',[['100','Continue','"Go on, I\u2019m listening."','The server tells a client it may send a large upload.'],['101','Switching Protocols','"Let\u2019s switch to a live channel."','A chat or game upgrades the connection to WebSocket.']]],
+ '2xx':['Success','It worked','good',[['200','OK','"Here you go."','Every normal page, image or file that loads.'],['201','Created','"Your post now exists."','After you publish a post or create an account.'],['204','No Content','"Done. Nothing to send back."','After saving a setting in a web app.']]],
+ '3xx':['Redirection','Look somewhere else','look',[['301','Moved Permanently','"We moved for good. Here is the new address."','An old URL forwards to a new one; search engines update their links.'],['302','Found','"It\u2019s over there for now."','A page sends you to the login screen first.'],['304','Not Modified','"You already have the latest copy."','Reloading a page: cached images are reused, saving data.']]],
+ '4xx':['Client error','You asked badly','req',[['400','Bad Request','"I can\u2019t understand what you sent."','A form sends broken data.'],['401','Unauthorized','"Who are you? Log in first."','Opening your email inbox without signing in.'],['403','Forbidden','"I know who you are, but you can\u2019t come in."','A student opening the teachers-only page.'],['404','Not Found','"That page doesn\u2019t exist."','A typo in a URL, or a deleted page.'],['429','Too Many Requests','"Slow down!"','Trying a password too many times in a minute.']]],
+ '5xx':['Server error','The server failed','bad',[['500','Internal Server Error','"Something broke on our side."','A bug in the website\u2019s code.'],['502','Bad Gateway','"The server behind me sent nonsense."','A proxy gets a broken reply from the real server.'],['503','Service Unavailable','"Closed for maintenance, or too busy."','A ticket site the moment a big concert goes on sale.'],['504','Gateway Timeout','"The server behind me took too long."','A slow database makes the page give up.']]]
+};
+$('#codeCols').innerHTML=Object.entries(CODES).map(([k,v])=>`<div class="ccol" style="--c:var(--${v[2]})"><h4>${k}</h4><p><b>${v[0]}</b> · ${v[1]}</p>${v[3].map(c=>`<button aria-pressed="false" data-c="${c[0]}"><b>${c[0]}</b>${c[1]}</button>`).join('')}</div>`).join('');
+let codeSeen=new Set();
+function pickCode(code){const [k,v]=Object.entries(CODES).find(([k,v])=>v[3].some(c=>c[0]===code)),c=v[3].find(c=>c[0]===code);
+ $$('#codeCols button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===code));
+ $('#codex').style.setProperty('--c',`var(--${v[2]})`);
+ $('#codex').innerHTML=`<div class="cbig"><span class="num">${c[0]}</span><div><h3 style="font-size:28px">${c[1]}</h3><p style="font-size:19px;margin:6px 0">${c[2]}</p><p class="hint" style="font-size:15px"><b>You\u2019ll see it when:</b> ${c[3]}</p><span class="pill">${k} · ${v[0]}</span></div></div>`;
+ codeSeen.add(code);if(codeSeen.size>=5)done('codes')}
+$$('#codeCols button').forEach(b=>b.onclick=()=>pickCode(b.dataset.c));
+pickCode('404');codeSeen.clear();
+$('#methods').innerHTML='<thead><tr><th>Method</th><th>Means</th><th>Real example</th></tr></thead><tbody>'+[['GET','Give me something (read only)','Opening a page'],['POST','Here is new data','Logging in, sending a form'],['PUT / PATCH','Replace / update this','Editing your profile'],['DELETE','Remove this','Deleting a post'],['HEAD','Only the headers, no body','Checking whether a file changed']].map(r=>`<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')+'</tbody>';
+$('#glance').innerHTML='<tbody>'+[['Layer','7 · Application'],['Default ports','80 (HTTP) · 443 (HTTPS)'],['Runs on','TCP (HTTP/3 uses QUIC over UDP)'],['Format','Text in HTTP/1.1; binary in HTTP/2 and 3'],['Memory','Stateless; cookies add memory'],['Model','Client–server, request–response'],['Main standard','RFC 9110']].map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td></tr>`).join('')+'</tbody>';
+$('#tl').innerHTML=[['0.9','1991','One line: GET a page. No headers, no status codes. Tim Berners-Lee at CERN.'],['1.0','1996','Headers, status codes and content types added (RFC 1945).'],['1.1','1997','Keep-alive connections and the required Host header (now RFC 9112).'],['2','2015','Binary format; many requests at once over one connection (RFC 7540).'],['3','2022','Runs on QUIC over UDP: faster on mobile networks (RFC 9114).']].map(v=>`<div><b>HTTP/${v[0]}</b><span>${v[1]}</span><p style="margin:4px 0 0">${v[2]}</p></div>`).join('');
+
+/* ---------- protocols ---------- */
+const PR=[
+ ['HTTP','app',7,'TCP 80','Fetches web pages and files.','Opening http://example.com'],
+ ['HTTPS','app',7,'TCP 443','HTTP inside TLS encryption: private and verified.','Online banking, any login'],
+ ['DNS','app',7,'UDP 53','Turns names into IP addresses.','www.example.com → 203.0.113.10'],
+ ['DHCP','app',7,'UDP 67/68','Gives a device its IP address, gateway and DNS server automatically.','Your phone joins the café Wi-Fi'],
+ ['SMTP','app',7,'TCP 25 / 587','Sends email between mail servers.','Pressing Send on an email'],
+ ['IMAP','app',7,'TCP 993','Reads email that stays on the server.','Same inbox on phone and laptop'],
+ ['POP3','app',7,'TCP 995','Downloads email to one device.','Older email setups'],
+ ['FTP','app',7,'TCP 20/21','Moves files between computers (not encrypted).','Uploading files to an old website'],
+ ['SSH','app',7,'TCP 22','Secure remote control of another computer.','An admin manages a server'],
+ ['TLS','app',6,'(inside HTTPS)','Encrypts data and proves the server is real with a certificate.','The padlock in the address bar'],
+ ['TCP','tr',4,'—','Reliable, ordered, connection-oriented delivery.','Web pages, email, downloads'],
+ ['UDP','tr',4,'—','Fast, connectionless delivery with no resending.','Video calls, games, DNS'],
+ ['QUIC','tr',4,'UDP 443','Fast, encrypted, reliable transport built on UDP.','HTTP/3 on YouTube and Google'],
+ ['IP','in',3,'—','Logical addressing and routing of packets.','Every packet on the internet'],
+ ['ICMP','in',3,'—','Error and test messages for the network.','The ping and tracert commands'],
+ ['Ethernet','ac',2,'—','Wired frames on a LAN, using MAC addresses.','A PC plugged into a switch'],
+ ['Wi-Fi','ac','1–2','—','Wireless frames sent with radio waves (IEEE 802.11).','Laptop to home router'],
+ ['ARP','ac',2,'—','Finds the MAC address that belongs to a local IP address.','"Who has 192.168.1.1? Tell 192.168.1.10"']
+];
+let pf='all',pq='';
+$('#pfilter').innerHTML=[['all','All'],...Object.entries(G).map(([k,v])=>[k,v[0]])].map(([k,v])=>`<button aria-pressed="${k==='all'}" data-f="${k}">${v}</button>`).join('');
+function paintPro(){const q=pq.trim().toLowerCase();const list=PR.filter(p=>(pf==='all'||p[1]===pf)&&(!q||p.join(' ').toLowerCase().includes(q)||G[p[1]][0].toLowerCase().includes(q)));
+ $('#pgrid').innerHTML=list.length?list.map(p=>`<div class="proto" style="--c:${gc(p[1])}"><div class="h"><b>${p[0]}</b><span class="port">${p[3]==='—'?'':p[3]}</span></div><span class="pill">OSI ${p[2]}</span><span class="pill">TCP/IP ${G[p[1]][0]}</span><p>${esc(p[4])}</p><p class="ex">e.g. ${esc(p[5])}</p></div>`).join(''):'<p class="empty">No protocol matches. Try "web", "mail" or a port like 53.</p>';
+ $('#pcountx').textContent=`Showing ${list.length} of ${PR.length} protocols`}
+$('#psearch').oninput=e=>{pq=e.target.value;paintPro();if(pq.length>1)done('protocols')};
+segPick('#pfilter',b=>{pf=b.dataset.f;paintPro();if(pf!=='all')done('protocols')});
+paintPro();
+$('#raceBtn').onclick=()=>{const v=$('#vs');v.classList.remove('racing');void v.offsetWidth;v.classList.add('racing')};
+
+/* ---------- troubleshooting mystery ---------- */
+const TC=[
+ {q:'Is Wi-Fi connected?',L:1,cmd:'netsh wlan show interfaces',ok:['    Name    : Wi-Fi','    State   : connected','    SSID    : Home-WiFi','    Signal  : 92%'],bad:['    Name    : Wi-Fi','    State   : disconnected','    SSID    :','    Signal  : 0%'],a:'Wi-Fi or cable (Physical layer)',why:'With no physical link, nothing above it can work. Reconnect the Wi-Fi or plug in the cable.'},
+ {q:'Do I have an IP address?',L:3,cmd:'ipconfig',ok:['Wireless LAN adapter Wi-Fi:','   IPv4 Address. . . . : 192.168.1.10','   Subnet Mask . . . . : 255.255.255.0','   Default Gateway . . : 192.168.1.1'],bad:['Wireless LAN adapter Wi-Fi:','   Autoconfiguration IPv4 Address : 169.254.37.12','   Subnet Mask . . . . : 255.255.0.0','   Default Gateway . . :'],a:'DHCP: no IP address was given',why:'A 169.254.x.x address means the device gave itself an address because DHCP didn\u2019t answer. Reconnect, or restart the router.'},
+ {q:'Can I reach my router?',L:3,cmd:'ping 192.168.1.1',ok:['Reply from 192.168.1.1: bytes=32 time=2ms TTL=64','Reply from 192.168.1.1: bytes=32 time=1ms TTL=64','Reply from 192.168.1.1: bytes=32 time=3ms TTL=64','Reply from 192.168.1.1: bytes=32 time=2ms TTL=64','Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)'],bad:['Request timed out.','Request timed out.','Request timed out.','Request timed out.','Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)'],a:'The local network / router',why:'You have an address but the gateway doesn\u2019t answer: the router is frozen or the local link is faulty. Restart the router.'},
+ {q:'Can I reach the internet?',L:3,cmd:'ping 8.8.8.8',ok:['Reply from 8.8.8.8: bytes=32 time=18ms TTL=117','Reply from 8.8.8.8: bytes=32 time=17ms TTL=117','Reply from 8.8.8.8: bytes=32 time=19ms TTL=117','Reply from 8.8.8.8: bytes=32 time=18ms TTL=117','Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)'],bad:['Request timed out.','Request timed out.','Request timed out.','Request timed out.','Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)'],a:'The internet provider (ISP)',why:'Your router answers, but nothing beyond it does: the problem is the line or your internet provider. Check the modem lights or call the ISP.'},
+ {q:'Does DNS work?',L:7,cmd:'nslookup www.example.com',ok:['Server:   dns.google','Address:  8.8.8.8','','Non-authoritative answer:','Name:     www.example.com','Address:  203.0.113.10'],bad:['DNS request timed out.','    timeout was 2 seconds.','Server:   UnKnown','Address:  8.8.8.8','','*** Request to UnKnown timed-out'],a:'DNS (name lookup)',why:'Classic clue: ping 8.8.8.8 worked, but names fail. The internet is fine; the "phone book" isn\u2019t. Switch to another DNS server.'},
+ {q:'Does the website answer?',L:7,cmd:'curl -I http://www.example.com',ok:['HTTP/1.1 200 OK','Content-Type: text/html; charset=UTF-8','Content-Length: 1256','Cache-Control: max-age=3600'],bad:['HTTP/1.1 503 Service Unavailable','Content-Type: text/html','Retry-After: 120'],a:'The web server itself',why:'Every layer of your network works, and the server answered, but with a 5xx code. The problem is on the website\u2019s side: wait and try later.'}
+];
+let fault=0,ranN=0,solved=false,tRun=0;
+const termb=$('#termb');
+function tPrint(html){termb.insertAdjacentHTML('beforeend',html);termb.scrollTop=termb.scrollHeight}
+function newMystery(){tRun++;fault=Math.floor(Math.random()*TC.length);ranN=0;solved=false;termb.innerHTML='<span class="c">Microsoft Windows [Version 10.0]\nA classmate says: "The website won\u2019t open!"\nRun the checks from the bottom of the ladder up.\n\n</span>';$('#diag').innerHTML='';paintLadder()}
+function paintLadder(){
+ $('#ladder').innerHTML=TC.map((t,i)=>{const st=i<ranN?(i===fault?'fail':'pass'):'';const can=i===ranN&&ranN<=fault&&!solved;return `<li><button data-i="${i}" class="${st}${can?' next':''}" ${can?'':'disabled'}><span class="rn">${st==='pass'?'✓':st==='fail'?'✕':i+1}</span><span>${t.q}<small>Layer ${t.L} · ${OSI[7-t.L].name} · <code>${t.cmd}</code></small></span></button></li>`}).join('');
+ $$('#ladder button').forEach(b=>b.onclick=()=>runCheck(+b.dataset.i));
+}
+async function runCheck(i){
+ if(i!==ranN)return;const id=++tRun,t=TC[i],bad=i===fault;ranN++;paintLadder();
+ tPrint('<span class="p">C:\\&gt; </span>');for(const ch of t.cmd){if(id!==tRun)return;tPrint(esc(ch));await sleep(reduce?0:28)}tPrint('\n');
+ for(const l of bad?t.bad:t.ok){if(id!==tRun)return;await sleep(reduce?0:140);const hot=bad&&/timed out|disconnected|169\.254|503|Lost = 4|UnKnown/.test(l);tPrint(`<span class="${hot?'e':''}">${esc(l)}</span>\n`)}
+ tPrint(bad?'<span class="y">\n✕ This check FAILED.</span>\n\n':'<span class="p">\n✓ Passed. Everything up to this layer works.</span>\n\n');
+ if(bad)showDiag();
+}
+function showDiag(){
+ $('#diag').innerHTML=`<p style="font-weight:700;margin-bottom:8px">Where is the fault?</p><div class="opts">${TC.map((t,i)=>`<button data-i="${i}">${t.a}</button>`).join('')}</div><p class="fb" id="dfb"></p>`;
+ $$('#diag .opts button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(solved)return;if(i===fault){solved=true;b.classList.add('ok');$$('#diag .opts button').forEach(x=>x.disabled=true);$('#dfb').innerHTML=`<b style="color:var(--good)">Correct!</b> ${TC[fault].why} <br>Press <b>New mystery</b> to play again.`;done('trouble')}else{b.classList.add('no');b.disabled=true;$('#dfb').innerHTML='<b style="color:var(--bad)">Not that one.</b> Look at which check failed and which layer it tests.'}});
+}
+$('#newM').onclick=newMystery;newMystery();
+
+/* ---------- myths ---------- */
+const MY=[['HTTP is the website.','HTTP is only the delivery system. The website is the HTML, CSS, images and code that HTTP carries.'],['A 404 means the website is down.','If you see a 404, the server is up: it answered you! Only that one page is missing.'],['Nobody can read what I send on public Wi-Fi.','With plain HTTP, anyone on the same network can read it with free tools. HTTPS encrypts it.'],['The padlock means the site is safe.','The padlock means the connection is private and the certificate is valid. Scam sites can have padlocks too.'],['The internet runs on the OSI model.','The internet runs on TCP/IP. OSI is the reference map used to teach and troubleshoot ("a Layer 2 problem").'],['TCP is always better than UDP.','For live video and games a late packet is useless, so UDP\u2019s speed wins. TCP is best when every byte matters.'],['HTTP/2 and HTTP/3 are totally new languages.','They deliver faster, but GET, POST, headers and status codes work exactly the same.']];
+let mseen=new Set();
+$('#mythList').innerHTML=MY.map((m,i)=>`<button class="flip" data-i="${i}" aria-label="Myth: ${esc(m[0])} Click to reveal the truth."><span class="face fr"><span class="tg">Myth</span><q>${m[0]}</q><small>Click to flip</small></span><span class="face bk"><span class="tg">Truth</span><p>${m[1]}</p><small style="color:#9fb0dc">Click to flip back</small></span></button>`).join('');
+$$('#mythList .flip').forEach(c=>c.onclick=()=>{c.classList.toggle('on');mseen.add(c.dataset.i);if(mseen.size>=4)done('myths')});
+
+/* ---------- try it ---------- */
+const TR=[
+ ['See a whole HTTP conversation','Lines starting with <code>&gt;</code> are your request; <code>&lt;</code> lines are the response.','curl -v http://example.com','*   Trying 203.0.113.10:80...\n* Connected to example.com (203.0.113.10) port 80\n> GET / HTTP/1.1\n> Host: example.com\n> User-Agent: curl/8.4.0\n> Accept: */*\n>\n< HTTP/1.1 200 OK\n< Content-Type: text/html; charset=UTF-8\n< Content-Length: 1256\n< Cache-Control: max-age=3600\n<\n<!doctype html> …'],
+ ['Do a DNS lookup yourself','Ask DNS for an IP address, exactly like step 2 of the simulator.','nslookup example.com','Server:   dns.google\nAddress:  8.8.8.8\n\nNon-authoritative answer:\nName:     example.com\nAddress:  203.0.113.10'],
+ ['See every router on the way','Each line is one router (one hop). Use traceroute on macOS or Linux.','tracert example.com','Tracing route to example.com [203.0.113.10]\n  1     2 ms     1 ms     2 ms  192.168.1.1\n  2     9 ms     8 ms     9 ms  10.20.0.1\n  3    12 ms    11 ms    12 ms  isp-core.example.net\n  4    18 ms    17 ms    18 ms  ix-dubai.example.net\n  …\n 11    92 ms    91 ms    92 ms  203.0.113.10\nTrace complete.'],
+ ['Use your browser\u2019s DevTools','Press F12, open the Network tab and reload. Click any row to see headers, the response and timing, just like Part 5.',null,null]
+];
+$('#tries').innerHTML=TR.map(t=>`<div class="try"><h3>${t[0]}</h3><p>${t[1]}</p>${t[2]?`<div class="cmd"><code>${esc(t[2])}</code><button class="btn" data-c="${esc(t[2])}">Copy</button></div><p class="hint">Sample output</p><pre class="out">${esc(t[3])}</pre>`:'<div class="dt" style="padding:14px"><span class="ok200" style="font-weight:700">200</span> <code>index.html</code> · document · 1.3 kB · 101 ms<br><span class="ok200" style="font-weight:700">200</span> <code>style.css</code> · stylesheet · 0.2 kB · 38 ms</div>'}</div>`).join('');
+$$('#tries [data-c]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='Copied'}catch(e){b.textContent='Select & copy'}setTimeout(()=>b.textContent='Copy',1600)});
+
+/* ---------- stack game ---------- */
+const ORDER=OSI.map(o=>o.name);let pool=[],placed=0,miss=0,t0=0;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){pool=shuffle(ORDER);placed=0;miss=0;t0=0;paintGame();const best=store.get('httpLab.best',null);$('#gmsg').textContent=best?`Your best time: ${best.toFixed(1)} s`:'Start whenever you are ready. The timer starts on your first click.'}
+function paintGame(){
+ $('#pool').innerHTML=pool.map(n=>`<button data-n="${n}">${n}</button>`).join('')||'<p class="hint">All placed!</p>';
+ $('#built').innerHTML=ORDER.slice(0,placed).map((n,i)=>`<div style="--c:${gc(OSI[i].g)}">${7-i} · ${n}</div>`).join('')||'<p class="hint">Layer 7 goes on top.</p>';
+ $$('#pool button').forEach(b=>b.onclick=()=>{if(!t0)t0=performance.now();if(b.dataset.n===ORDER[placed]){pool=pool.filter(x=>x!==b.dataset.n);placed++;paintGame();if(placed===7){const s=(performance.now()-t0)/1000,best=store.get('httpLab.best',null),nb=!best||s<best;if(nb)store.set('httpLab.best',s);$('#gmsg').innerHTML=`<b style="color:var(--good)">Stack complete in ${s.toFixed(1)} s</b> with ${miss} mistake${miss===1?'':'s'}.${nb?' New best!':` Best: ${best.toFixed(1)} s.`}`;done('stack')}}else{miss++;b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');$('#gmsg').textContent=`Not yet: layer ${7-placed} comes next. Mistakes: ${miss}`}});
+}
+$('#greset').onclick=newGame;newGame();
+
+/* ---------- flashcards ---------- */
+const FC=[['Which layer do IP addresses belong to?','Network layer (3). In TCP/IP: the Internet layer.'],['What is the PDU at the Transport layer?','A segment (TCP) or a datagram (UDP).'],['What is the PDU at the Data link layer?','A frame.'],['What is the PDU at the Physical layer?','Bits.'],['Which device joins two different networks?','A router (layer 3).'],['Which device uses MAC addresses to forward frames on a LAN?','A switch (layer 2).'],['Which device repeats every signal to all ports?','A hub (layer 1).'],['TCP or UDP: which one resends lost data?','TCP.'],['Which protocol turns names into IP addresses?','DNS, usually over UDP port 53.'],['How many layers does TCP/IP have?','4: Application, Transport, Internet, Network access.'],['What does encapsulation add at each layer?','A header (and at the Data link layer, a trailer too).'],['What does HTTPS stand for?','HyperText Transfer Protocol Secure.'],['Which port does HTTPS use?','443. HTTP uses 80.'],['What does TTL stop?','Packets looping forever: each router subtracts 1, and at 0 the packet is dropped.']];
+let fi=0;
+function paintFC(){const was=$('#fc').classList.contains('flip2');$('#fc').classList.remove('flip2');$('#fcq').textContent=FC[fi][0];const k=fi;setTimeout(()=>{if(k===fi)$('#fca').textContent=FC[fi][1]},was&&!reduce?300:0);$('#fcn').textContent=`Card ${fi+1} of ${FC.length}`}
+const flip=()=>$('#fc').classList.toggle('flip2');
+$('#fc').onclick=flip;$('#fcf').onclick=flip;
+$('#fcx').onclick=()=>{fi=(fi+1)%FC.length;paintFC()};$('#fcp').onclick=()=>{fi=(fi-1+FC.length)%FC.length;paintFC()};
+paintFC();
+
+/* ---------- quiz ---------- */
+const Q=[
+ ['Before your laptop can contact www.example.com, it needs the server\u2019s IP address. Which system provides it?',['DNS','TCP','HTML','DHCP'],0,'DNS turns a name into an IP address, like a contacts list.'],
+ ['Put the TCP three-way handshake in the correct order.',['ACK → SYN → SYN-ACK','SYN → SYN-ACK → ACK','GET → 200 → ACK','SYN → ACK → SYN-ACK'],1,'"Can we talk?" → "Yes, can you hear me?" → "Yes!"'],
+ ['The server replies "404 Not Found". This means…',['the server is switched off','the page is not at that address','your Wi-Fi is broken','your password is wrong'],1,'The server answered, so it works. Only that page is missing.'],
+ ['Plain HTTP uses which port by default?',['80','443','53','22'],0,'80 for HTTP, 443 for HTTPS, 53 for DNS, 22 for SSH.'],
+ ['You log in on café Wi-Fi over plain http://. A stranger on the same Wi-Fi can see…',['nothing at all','only random bytes','your password as normal text','only the time'],2,'Plain HTTP is not encrypted. Use HTTPS for anything private.'],
+ ['Which header tells the server which website you want?',['Accept','Host','Content-Length','Cache-Control'],1,'One server can host many sites, so the Host header names the one you want.'],
+ ['Status code 503 means…',['it worked','go to a new address','the server is unavailable or overloaded','you made a mistake'],2,'5xx codes are server errors; 4xx codes are client errors.'],
+ ['HTTP is "stateless". This means…',['the server does not remember earlier requests','it never changes','it works without the internet','it has no headers'],0,'Each request stands alone. Cookies are added so sites can remember you.'],
+ ['How many layers does the OSI model have?',['4','5','7','6'],2,'Physical, Data link, Network, Transport, Session, Presentation, Application.'],
+ ['TCP adds its header to the data. The result is called a…',['frame','packet','segment','bit'],2,'Data + TCP header = segment. + IP header = packet. + frame header and trailer = frame.'],
+ ['A switch mainly works at which OSI layer?',['1 · Physical','2 · Data link','3 · Network','4 · Transport'],1,'Switches read MAC addresses inside frames: layer 2.'],
+ ['A router mainly works at which OSI layer?',['2 · Data link','4 · Transport','3 · Network','7 · Application'],2,'Routers read IP addresses to move packets between networks: layer 3.'],
+ ['Encapsulation is…',['removing headers as data goes up','adding a header at each layer as data goes down','encrypting the data','splitting a network into VLANs'],1,'Each layer wraps the data from the layer above with its own header.'],
+ ['Decapsulation is…',['adding headers to outgoing data','compressing the data','removing headers as data goes up the receiver\u2019s layers','resending lost data'],2,'The receiver checks and removes headers in reverse order until the application gets the original data.'],
+ ['The TCP/IP Internet layer matches which OSI layer?',['Application','Transport','Network','Data link'],2,'Both handle IP addressing and routing.'],
+ ['The TCP/IP Application layer matches which OSI layers?',['Only 7','7, 6 and 5','4 and 3','2 and 1'],1,'TCP/IP merges Application, Presentation and Session into one layer.'],
+ ['For a live video call, the best transport protocol is usually…',['TCP, because it resends everything','UDP, because low delay matters more than a lost packet','ICMP','ARP'],1,'A late video frame is useless; UDP avoids waiting for resends.'],
+ ['The ping command uses which protocol?',['TCP','ICMP','UDP','ARP'],1,'ping sends ICMP Echo Requests and waits for Echo Replies.'],
+ ['HTTPS improves on HTTP by…',['making pages load without TCP','adding TLS encryption and a certificate that proves the server\u2019s identity','using shorter addresses','removing headers'],1,'HTTPS = HTTP inside TLS, on port 443.'],
+ ['ping 8.8.8.8 works, but www.example.com won\u2019t open and nslookup times out. The fault is most likely…',['the Wi-Fi','the cable','DNS','the screen'],2,'Reaching an IP proves the path works; only names fail, so DNS is the suspect.'],
+ ['Each router lowers a packet\u2019s TTL by 1. Why?',['To speed it up','So a packet caught in a loop is eventually dropped','To encrypt it','To choose a port'],1,'At TTL 0 the packet is discarded, preventing endless loops.'],
+ ['ipconfig shows 169.254.37.12. What went wrong?',['DNS failed','The device got no address from DHCP','The website is down','The firewall blocked port 80'],1,'169.254.x.x is a self-assigned address used when DHCP does not answer.']
+];
+let ans={};
+function quiz(){ans={};$('#qz').innerHTML=Q.map((q,i)=>`<div class="qz"><div class="qt">${i+1}. ${esc(q[0])}</div><div class="opts">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${esc(o)}</button>`).join('')}</div><div class="fb" id="fb${i}" aria-live="polite"></div></div>`).join('');
+ $$('#qz .opts button').forEach(b=>b.onclick=()=>{const i=+b.dataset.q,j=+b.dataset.o;if(i in ans)return;ans[i]=j;b.parentNode.querySelectorAll('button').forEach((x,k)=>{x.disabled=true;if(k===Q[i][2])x.classList.add('ok')});if(j!==Q[i][2])b.classList.add('no');$('#fb'+i).innerHTML=(j===Q[i][2]?'<b style="color:var(--good)">Correct.</b> ':'<b style="color:var(--bad)">Not quite.</b> ')+esc(Q[i][3]);score()});score()}
+function score(){const n=Object.keys(ans).length,c=Object.entries(ans).filter(([i,j])=>Q[i][2]===j).length;$('#qscore').textContent=`Score: ${c} / ${Q.length} · answered ${n}`+(n===Q.length?(c>=Math.ceil(Q.length*.75)?' · Excellent!':' · Review the parts you missed and retry.'):'');if(n===Q.length)done('quiz')}
+$('#qreset').onclick=quiz;quiz();
+}
+</script>
+</body>
+</html>
